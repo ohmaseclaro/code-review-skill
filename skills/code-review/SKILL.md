@@ -81,6 +81,10 @@ Always-on checks:
 6. **Tests.** Would they fail if this change were reverted? Was any assertion removed, skipped or loosened?
 7. **Missing pieces.** Migration, caller update, config default, flag, docs, telemetry for the new failure mode, rollback path.
 8. **Simplicity.** Existing helper duplicated? Speculative abstraction? Dead or debug code?
+9. **Pinned toolchain.** Every option, flag, config key or API the change relies on exists and behaves as assumed in the version the repository pins (lockfile, pin file, image tag), not in the latest release. Read that version's source or changelog.
+10. **Leftovers.** After a rename, replacement or value change, search the old value across the repository, including tests, fixtures, docs and unchanged lines of the touched files.
+11. **External call budget.** For each network or third-party call the change adds or touches: timeout, retry count, worst-case wall time, idempotency and cost per run. An unbounded wait is a finding.
+12. **Claims that generalize.** A statement in docs, comments or the description that covers many cases ("every integration", "all clients") is checked against each case, not only the ones the diff touches.
 
 Use three time horizons as lenses, not as a quota of findings:
 
@@ -103,6 +107,7 @@ Before a candidate becomes a comment:
 5. **Merge by root cause.** One comment per root cause, listing the other locations.
 6. **Validate the fix too.** Check callers, contracts and failure paths. If you cannot establish a safe fix, state the required outcome instead of prescribing code.
 7. **Set priority by impact, likelihood and reversibility,** not by how confident you feel.
+8. **Dismissing another reviewer's finding** (Codex, a bot, a teammate) needs executed counter-evidence, not an argument. If the reasoning for dismissing it admits the effect, it is a finding.
 
 Outcomes: refuted, drop it. Unverifiable and low impact, drop it. Unverifiable and high impact, ask a `[question]` naming the missing fact. Never disguise an unverified bug claim as a question.
 

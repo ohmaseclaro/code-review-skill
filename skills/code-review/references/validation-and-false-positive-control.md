@@ -111,6 +111,10 @@ Order P0 findings by impact, then P1 and P2 by how likely the author is to act o
 
 If the host supports subagents, run step 2 in a fresh context that sees only the claim and the code: see `multi-agent-mode.md`.
 
+## Findings from other reviewers
+
+A finding from Codex, a bot or a teammate is a candidate like your own, with one extra rule: drop it only with executed counter-evidence (a run, a test, the pinned dependency's source). An argument is not enough. If the reasoning for dropping it concedes the effect ("older versions only add the default", "it only matters when..."), keep it and state the condition.
+
 ## When you cannot verify
 
 No checkout, private dependencies, monitoring you cannot see, production data you cannot query: say so in the handoff as a limitation. Missing evidence is a reason to hold approval or ask, never a proven defect.
