@@ -4,6 +4,8 @@ Fill-in forms for single findings and replies. Replace everything in angle brack
 
 The `Location:` line belongs to drafts. When posting, the platform carries the anchor, so drop that line unless the anchor was demoted.
 
+Tone for every form: plain and collaborative. State what the evidence settles, ask a real question about what is open, and never ask a question you then answer ("What happens if X? I tested it and X happens"). An executed result names the command, the commit and the run count.
+
 ## Defect on changed lines
 
 ```text
@@ -67,6 +69,38 @@ Location: <path>:<start>-<end>
 
 <The missing fact>. I could not determine it from <what you checked>.
 If <answer A>, <consequence and what changes>. If <answer B>, this is fine as written.
+```
+
+## Observed by running it
+
+```text
+[<P0|P1>][<type>] <Imperative title>
+Location: <path>:<start>-<end>
+
+On <short sha>, `<command>` <what happened> (<n> of <n> runs, <environment>).
+<Consequence>. <Smallest fix>, or: <the question that is actually open>?
+```
+
+## The author already mentions it
+
+Not a finding. Ask only if something depends on the answer.
+
+```text
+[<P1|P2>][question] <The open point, as a question>
+Location: <path>:<start>-<end>
+
+The description says <what it states>. <What I looked for and where>.
+<The question: is there a ticket, which behavior is intended, does X cover it>?
+```
+
+## Not verified
+
+```text
+[<priority>][question] <The decision that is open, as a question>
+Location: <path>:<start>-<end>
+
+I could not check this (<reason: needs an environment, credentials, data or load not available here>).
+Reading <path:line>, <what the code appears to do>. Does <the guard or handler that would settle it> cover that?
 ```
 
 ## File-level

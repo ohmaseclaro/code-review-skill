@@ -3,6 +3,9 @@
 # repository, then map the paths touched by a change to the rule files and code
 # owners that apply to them.
 #
+# Shared by the code-review and battle-test skills. Edit shared/scripts/ in the
+# package, then run shared/sync.sh: the copies inside each skill must stay identical.
+#
 # Touched paths come from the current branch (default), a base/head pair, one
 # commit, a commit range, uncommitted or staged changes, a unified diff, a list
 # of paths on stdin, or files and directories named on the command line.
@@ -400,10 +403,10 @@ ipick() { printf '%s\n' "$FILES" | grep -iE -- "$1" | sort; }
 
 # ------------------------------------------------------------ categories ---
 
-RE_AGENT='(^|/)(AGENTS\.md|AGENTS\.override\.md|AGENT\.md|CLAUDE\.md|CLAUDE\.local\.md|GEMINI\.md|QWEN\.md|WARP\.md|CONVENTIONS\.md|\.cursorrules|\.windsurfrules|\.clinerules|\.goosehints|\.rules|\.augment-guidelines)$|(^|/)\.cursor/rules/.+\.(mdc|md)$|(^|/)\.claude/rules/.+\.md$|(^|/)\.windsurf/rules/.+\.md$|(^|/)\.clinerules/.+|(^|/)\.roo/rules[^/]*/.+|(^|/)\.github/copilot-instructions\.md$|(^|/)\.github/instructions/.+\.instructions\.md$|(^|/)\.junie/guidelines\.md$|(^|/)\.kiro/steering/.+\.md$|(^|/)\.amazonq/rules/.+\.md$|(^|/)\.aiassistant/rules/.+\.md$|(^|/)\.augment/rules/.+|(^|/)\.continue/rules/.+\.md$'
+RE_AGENT='(^|/)(AGENTS\.md|AGENTS\.override\.md|AGENT\.md|CLAUDE\.md|CLAUDE\.local\.md|GEMINI\.md|QWEN\.md|WARP\.md|CONVENTIONS\.md|\.cursorrules|\.windsurfrules|\.clinerules|\.goosehints|\.rules|\.augment-guidelines)$|(^|/)\.cursor/rules/.+\.(mdc|md)$|(^|/)\.claude/rules/.+\.md$|(^|/)\.windsurf/rules/.+\.md$|(^|/)\.clinerules/.+|(^|/)\.roo/rules[^/]*/.+|(^|/)\.github/copilot-instructions\.md$|(^|/)\.github/instructions/.+\.instructions\.md$|(^|/)\.junie/guidelines\.md$|(^|/)\.kiro/steering/.+\.md$|(^|/)\.amazonq/rules/.+\.md$|(^|/)\.aiassistant/rules/.+\.md$|(^|/)\.augment/rules/.+|(^|/)\.continue/rules/.+\.md$|(^|/)\.devin/rules/.+\.md$|(^|/)\.(devin|windsurf)/global_rules\.md$|(^|/)\.cline/rules/.+'
 RE_REVIEWER='(^|/)(REVIEW\.md|\.review-rules\.md|BUGBOT\.md|APPROVAL_POLICY\.md|AUTOAPPROVE\.md|\.coderabbit\.ya?ml|greptile\.json|\.pr_agent\.toml|pr_agent\.toml|best_practices\.md|pantoai\.md|cubic\.ya?ml|\.sourcery\.yaml|\.reviewdog\.yml|\.codeclimate\.yml|\.deepsource\.toml|sonar-project\.properties|[Dd]angerfile(\.(js|ts|rb))?|review-context\.toml|kodus-config\.ya?ml)$|(^|/)\.coderabbit/.+|(^|/)\.greptile/.+|(^|/)\.gemini/(styleguide\.md|config\.ya?ml)$|(^|/)\.gitlab/duo/.+\.ya?ml$|(^|/)\.ellipsis/.+|(^|/)\.macroscope/.+|(^|/)\.factory/review\.ya?ml$|(^|/)\.gitar/.+|(^|/)\.codeant/.+|(^|/)\.continue/checks/.+|(^|/)\.cursor/(BUGBOT\.md|config/bugbot\.ya?ml|approval-policies/.+)$|(^|/)\.qodo/.+'
-RE_SKILLS='(^|/)\.(claude|github|agents|codex|cursor|factory|gemini|opencode)/skills/[^/]+/SKILL\.md$|(^|/)\.(claude|cursor|opencode|codex)/(commands|agents|prompts)/[^/]*(review|security|audit|lint|style|test)[^/]*\.md$'
-RE_DOCS='(^|/)(contributing|code_review|code-review|reviewing|style_?guide|styleguide|coding[_-]?(standards|guidelines|style|conventions)|conventions|development|developing|hacking|architecture|security|testing|maintainers|governance)[^/]*\.(md|rst|adoc|txt)$|(^|/)(docs?|documentation)/(adrs?|decisions|architecture|rfcs?|design|standards|conventions|guidelines|engineering|contributing)/.+\.(md|rst|adoc)$|(^|/)(adrs?|rfcs?|decisions)/.+\.(md|rst|adoc)$'
+RE_SKILLS='(^|/)\.(claude|github|agents|codex|cursor|factory|gemini|opencode)/skills/[^/]+/SKILL\.md$|(^|/)\.(claude|cursor|opencode|codex)/(commands|agents|prompts)/[^/]*(review|security|audit|lint|style|test|qa|verif|e2e|smoke|battle|eval)[^/]*\.md$'
+RE_DOCS='(^|/)(contributing|code_review|code-review|reviewing|style_?guide|styleguide|coding[_-]?(standards|guidelines|style|conventions)|conventions|development|developing|hacking|architecture|security|testing|maintainers|governance|qa|test[_-]?plan|runbook|releasing|release[_-]?(checklist|process)|smoke[_-]?tests?)[^/]*\.(md|rst|adoc|txt)$|(^|/)(docs?|documentation)/(adrs?|decisions|architecture|rfcs?|design|standards|conventions|guidelines|engineering|contributing|testing|qa|runbooks?|releases?)/.+\.(md|rst|adoc)$|(^|/)(adrs?|rfcs?|decisions)/.+\.(md|rst|adoc)$'
 RE_TEMPLATES='(^|/)\.github/(pull_request_template(/.+)?(\.md)?|issue_template/.+)$|(^|/)(docs/)?pull_request_template\.md$|(^|/)\.gitlab/(merge_request_templates|issue_templates)/.+|(^|/)\.azuredevops/pull_request_template.*'
 RE_OWNERS='^(\.github/|docs/|\.gitlab/)?CODEOWNERS$|(^|/)OWNERS$'
 RE_LINT='(^|/)(\.eslintrc[^/]*|eslint\.config\.[a-z]+|\.prettierrc[^/]*|prettier\.config\.[a-z]+|biome\.jsonc?|\.oxlintrc\.json|tsconfig[^/]*\.json|\.editorconfig|ruff\.toml|\.ruff\.toml|pyproject\.toml|setup\.cfg|\.flake8|mypy\.ini|pyrightconfig\.json|\.pylintrc|tox\.ini|\.golangci\.ya?ml|rustfmt\.toml|\.rustfmt\.toml|clippy\.toml|deny\.toml|\.rubocop\.yml|phpcs\.xml(\.dist)?|phpstan\.neon(\.dist)?|psalm\.xml|\.php-cs-fixer[^/]*|\.stylelintrc[^/]*|checkstyle[^/]*\.xml|detekt\.ya?ml|\.swiftlint\.yml|\.clang-format|\.clang-tidy|\.shellcheckrc|\.hadolint\.ya?ml|\.tflint\.hcl|\.checkov\.ya?ml|\.semgrep\.ya?ml|\.semgrepignore|sgconfig\.yml|\.markdownlint[^/]*|\.yamllint[^/]*|\.pre-commit-config\.yaml|lefthook\.ya?ml|commitlint\.config\.[a-z]+|\.commitlintrc[^/]*|\.gitleaks\.toml|\.trivyignore|\.snyk|codecov\.ya?ml|\.codecov\.ya?ml|\.lintstagedrc[^/]*|\.sqlfluff|\.squawk\.toml|buf\.ya?ml|\.spectral\.ya?ml)$|(^|/)\.husky/[^/_][^/]*$|(^|/)\.semgrep/.+'
@@ -412,7 +415,7 @@ RE_CI='^\.github/workflows/.+\.ya?ml$|^\.gitlab-ci\.yml$|^\.gitlab/ci/.+|^\.circ
 AGENT=$(pick "$RE_AGENT")
 REVIEWER=$(pick "$RE_REVIEWER")
 SKILLS=$(pick "$RE_SKILLS")
-DOCS=$(ipick "$RE_DOCS")
+DOCS=$(ipick "$RE_DOCS" | grep -vE -- "$RE_SKILLS")
 TEMPLATES=$(ipick "$RE_TEMPLATES")
 OWNERS=$(pick "$RE_OWNERS")
 LINT=$(pick "$RE_LINT")
@@ -451,13 +454,13 @@ NEST_LINES=
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   case "$f" in
-    .github/instructions/*|*/.github/instructions/*|.cursor/rules/*|*/.cursor/rules/*|.claude/rules/*|*/.claude/rules/*|.coderabbit/instructions/*|.continue/rules/*|*/.continue/rules/*|.windsurf/rules/*|.kiro/steering/*|.amazonq/rules/*|.clinerules/*|.roo/rules*/*|.aiassistant/rules/*|.augment/rules/*)
+    .github/instructions/*|*/.github/instructions/*|.cursor/rules/*|*/.cursor/rules/*|.claude/rules/*|*/.claude/rules/*|.coderabbit/instructions/*|.continue/rules/*|*/.continue/rules/*|.windsurf/rules/*|.devin/rules/*|*/.devin/rules/*|.cline/rules/*|.kiro/steering/*|.amazonq/rules/*|.clinerules/*|.roo/rules*/*|.aiassistant/rules/*|.augment/rules/*)
       sd=$(scope_dir "$f")
       meta=$(show "$f" | head -n 60 | fm_globs)
       if [ -z "$meta" ]; then
         case "$f" in
           .roo/rules-*|*/.roo/rules-*) UNSCOPED="$UNSCOPED$f"$'\n' ;;
-          *.claude/rules/*|.amazonq/*|.clinerules/*|.roo/*|.aiassistant/*|.augment/*|.coderabbit/*)
+          *.claude/rules/*|.amazonq/*|.clinerules/*|.cline/rules/*|.roo/*|.aiassistant/*|.augment/*|.coderabbit/*)
             if [ "$sd" = . ]; then ROOT_RULES="$ROOT_RULES$f"$'\n'; else NEST_LINES="$NEST_LINES$sd"$'\t'"$f"$'\n'; fi ;;
           *) UNSCOPED="$UNSCOPED$f"$'\n' ;;
         esac
@@ -549,12 +552,33 @@ EOF
 
 section 'agent instruction files: the nearest directory wins' "$AGENT" 1
 section 'reviewer configs and review rule files' "$REVIEWER" 1
-section 'skills, commands and agents about review, tests or style' "$SKILLS" 0
-section 'contribution, style, security and architecture docs' "$DOCS" 0
+section 'skills, commands and agents about review, tests, QA or style' "$SKILLS" 0
+section 'contribution, style, security, architecture, testing and release docs' "$DOCS" 0
 section 'PR and issue templates' "$TEMPLATES" 0
 section 'ownership files' "$OWNERS" 0
 section 'lint, format, type and hook configs: skip what these enforce' "$LINT" 0
 section 'CI and automation' "$CI" 0
+
+# CLAUDE.md and GEMINI.md pull other files in with @path; a file-name scan does not see those.
+IMPORTS=
+while IFS= read -r f; do
+  case "$f" in
+    CLAUDE.md|*/CLAUDE.md|CLAUDE.local.md|*/CLAUDE.local.md|GEMINI.md|*/GEMINI.md) ;;
+    *) continue ;;
+  esac
+  while IFS= read -r imp; do
+    [ -n "$imp" ] || continue
+    IMPORTS="$IMPORTS$f -> $imp"$'\n'
+  done <<EOF
+$(show "$f" | grep -oE '(^|[[:space:]])@[A-Za-z0-9_.~/-]+\.(md|mdc|txt)' | tr -d '[:space:]' | sed 's/^@//' | sort -u | head -n 20)
+EOF
+done <<EOF
+$AGENT
+EOF
+if [ -n "$IMPORTS" ]; then
+  printf '\n== files imported by agent instruction files: read these too ==\n'
+  printf '%s' "$IMPORTS" | sed 's/^/  /'
+fi
 
 GA=$(printf '%s\n' "$FILES" | grep -E '(^|/)\.gitattributes$' | head -n 5)
 if [ -n "$GA" ]; then

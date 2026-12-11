@@ -67,11 +67,14 @@ Rules:
 
 ## Tone
 
-- State, do not hedge. "Returns stale data when", not "this might possibly lead to". If you are unsure, verify, ask a real question or drop it.
+- Plain and collaborative. The author is a colleague who may know something you do not.
+- State what the evidence settles, without hedging: "Returns stale data when", not "this might possibly lead to". If you are unsure, verify, ask a real question or drop it.
+- Prefer a question to a verdict when the answer depends on intent, or on a fact only the author has. If the description or ticket already says it, it is a question at most, never a finding (`fact-check.md`).
+- Never ask a question and then answer it. "What happens if the list is empty? I tested it and it crashes" is a verdict dressed as a question, and it hides the evidence. Write the observation with what was run, on which commit and how often, then ask what is actually open: "On `abc1234`, `npm test -- list.spec.ts` fails with `TypeError` on an empty list (3 of 3 runs). Is an empty list expected to reach this call?"
 - Talk about the code, not the author. No "you forgot".
 - No praise per comment, no "great work, but". One specific positive observation may go in the handoff when it is earned and instructive.
 - No flattery and no instant surrender in replies. Concede only on evidence.
-- Questions are real questions. "Have you considered X?" is a suggestion in disguise: state the suggestion.
+- Questions are real questions. "Have you considered X?" is a suggestion in disguise: state the suggestion, as a suggestion and not as a demand.
 - When a premise is an assumption, say so: "if this table stays small", not "since this table is small".
 - One clause of why. Link to the rule or doc instead of teaching a lesson.
 - Write in the language the repository's reviews use. Default to English.
