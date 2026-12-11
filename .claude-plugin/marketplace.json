@@ -1,12 +1,12 @@
 {
   "name": "code-review-skill",
   "owner": { "name": "code-review-skill maintainers" },
-  "description": "A host-neutral code review skill.",
+  "description": "Host-neutral skills for reviewing code and for testing a change for real.",
   "plugins": [
     {
       "name": "code-review-skill",
       "source": "./",
-      "description": "Evidence-first code review skill: verifies every finding before raising it and gives a clear merge verdict. Skill only, no hooks.",
+      "description": "Two evidence-first skills. code-review verifies every finding before raising it and gives a clear merge verdict. battle-test runs a change for real, base against head, in a safe environment. Skills only, no hooks.",
       "category": "development"
     }
   ]
