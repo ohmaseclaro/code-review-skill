@@ -143,7 +143,8 @@ DECL=
 PKGS=$(pick '(^|/)package\.json$' | head -n 40)
 while IFS= read -r f; do
   [ -n "$f" ] && [ -f "$f" ] || continue
-  lines=$(sed -n '/"scripts"[[:space:]]*:[[:space:]]*{/,/}/p' "$f" 2>/dev/null \
+  # The block ends at a line that starts with "}": a script value may contain braces.
+  lines=$(awk '/"scripts"[[:space:]]*:[[:space:]]*\{/ { f = 1; next } f && /^[[:space:]]*\}/ { exit } f' "$f" 2>/dev/null \
     | grep -E '^[[:space:]]*"[^"]+"[[:space:]]*:[[:space:]]*"' \
     | sed -E 's/^[[:space:]]*"([^"]+)"[[:space:]]*:[[:space:]]*"(.*)"[[:space:]]*,?[[:space:]]*$/\1 = \2/' \
     | grep -iE "^[^=]*$RE_CMD_NAME" | head -n 25)
