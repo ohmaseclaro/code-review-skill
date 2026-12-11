@@ -24,6 +24,7 @@ In a monorepo, run only what the change affects: `<changed-since command>`.
 - Services: `<how to start them>` (for example the compose file and profile).
 - Env file for tests: `<path>`. It points at local services only.
 - Seed data: `<command>`. Safe to run on: local only.
+- Realistic data: `<the environment or dataset that resembles production in volume and distribution>`, read-only. How the seed differs from it: `<much smaller, balanced, no legacy records>`.
 
 ### Where tests may point
 

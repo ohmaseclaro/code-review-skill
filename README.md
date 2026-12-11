@@ -5,7 +5,7 @@ Two agent skills that share one rule: nothing reaches you until it has been chec
 | Skill | Ask for it with | What it does |
 | --- | --- | --- |
 | `code-review` | "review this" | Reviews a change the way an accountable senior engineer does: finds the problems it introduces, proves each one before raising it, and says plainly whether it can merge. Read-only. |
-| `battle-test` | "test this for real" | Runs the change instead of reading it: old version against new version (base versus head) in a safe environment, with the checks that match the change, and reports what was observed with evidence. Heavier, so it loads only when asked. |
+| `battle-test` | "test this for real" | Runs the change instead of reading it: old version against new version (base versus head), on realistic data, through the real path, across the cases the change touches, in a safe environment. Reports the outcome a user would see, with evidence. Heavier, so it loads only when asked. |
 
 Both are multi-file, progressively disclosed packages in the open Agent Skills layout (`SKILL.md` plus `references/`, `scripts/` and `templates/`), so any host that loads skills can use them. Nothing is tied to one agent, one model or one hosting platform. They install together or separately.
 
@@ -21,9 +21,10 @@ Reading a change does not show what it does. Environment, configuration, real da
 
 - **A passing test may not be able to fail.** Test generators that keep only tests passing on the current code lock existing bugs in: in one study, 59.6% and 68.1% of the tests two such tools kept passed on buggy code and failed on the correct reference (arXiv 2412.14137, small student programs). Coverage does not reveal this.
 - **Agents report success they did not observe.** Vendor documentation and independent evaluations both describe agents assuming an action worked, special-casing tests and editing the checks that judge them.
+- **Toy data proves little.** A tidy fixture with one record of each kind, inputs written by hand to fit the code, and scenarios borrowed from an earlier change will pass a change that gives wrong results on real data, where volume, skew and messy records decide the outcome.
 - **Testing for real is where damage happens.** The public incident record is about wrong targets, over-scoped credentials and test messages reaching real people, not about wrong assertions.
 
-So the skill compares against the previous version, checks that the change carries coverage of the right kind and that it can fail, and treats environment safety as part of the method. It reports no measured effectiveness of its own: see `CURATION.md`.
+So the skill tests against reality, compares against the previous version, checks that the change carries coverage of the right kind and that it can fail, and treats environment safety as part of the method. It reports no measured effectiveness of its own: see `CURATION.md`.
 
 ## Philosophy
 
@@ -46,9 +47,10 @@ Code review:
 
 Battle test:
 
+- **Against reality.** Five conditions for every kind of change: realistic data (volume, shape, distribution), real inputs through the real path, the cases this change touches including the edges, base versus head on the same data, and a judgment of the outcome a user would see. Toy data and hand-picked happy paths are unit-level checks and are reported as such.
 - **Base versus head, always.** The same check runs on the old and the new version, whether the thing under test is an agent or deterministic code. Noise is measured by running base against itself.
 - **Coverage appropriate to the kind of code.** Ordinary code needs unit and other conventional tests; agentic code needs evals. The skill checks that they exist for the change and that they can fail, and says so when they do not.
-- **Not exhaustive.** A few checks that match the change and the repository's setup, with a budget, instead of every category on a list.
+- **General, and not exhaustive.** One method for every change, with cases derived from the change itself and a budget, instead of a checklist per domain or every category on a list.
 - **Safe by default.** Local, dev or demo targets with test data, never production; a target that cannot be classified counts as production. Test identities carry "test" in both name and email.
 - **Never make a check pass.** No edited tests, snapshots or expected values, no retry until green, no mock standing in for the thing under test.
 - **One verdict, and what it does not cover.** Blocked, not run and inconclusive are never a pass.
@@ -79,7 +81,7 @@ skill-package/
     templates/             comment and summary templates, review-rules template, findings schema and example
   skills/battle-test/
     SKILL.md               the router and core workflow (always loaded)
-    references/            16 focused files
+    references/            12 focused files
     scripts/
       base-head.sh         run one command on base and head, keep the raw output, classify the difference
       env-preflight.sh     classify where env files and the shell point, without printing values
@@ -102,8 +104,11 @@ Battle-test references by group:
 
 | Group | Files |
 | --- | --- |
-| Process | `repo-discovery` (shared), `safe-environments`, `test-data-and-identities`, `base-vs-head`, `coverage-by-kind`, `flaky-and-noise`, `evidence-and-reporting`, `fact-check` (shared), `self-test-plan` |
-| By kind of change | `agentic-and-evals`, `probes-api-cli-jobs`, `probes-ui-browser`, `probes-data-config-infra`, `probes-performance`, `probes-security`, `exploratory-charters` |
+| Core method | `testing-against-reality`, `choosing-cases`, `base-vs-head`, `coverage-by-kind`, `fact-check` (shared) |
+| Setup and safety | `repo-discovery` (shared), `safe-environments`, `test-data-and-identities` |
+| Reading results | `flaky-and-noise`, `evidence-and-reporting` |
+| Agentic code | `agentic-and-evals` |
+| The skill itself | `self-test-plan` |
 
 ## Install
 
@@ -157,9 +162,9 @@ Does this prompt change carry evals? Run them base against head.
 QA this migration on a local database.
 ```
 
-What happens, in order: the skill pins base and head, reads what the change claims, discovers the repository's own commands, CI, fixtures and eval suites, runs a safety preflight on where the environment points, writes a short plan with the expected result of each check, runs every behavioral check on both versions, fact-checks its own claims, and reports.
+What happens, in order: the skill pins base and head, reads what the change claims, discovers the repository's own commands, CI, fixtures and eval suites, runs a safety preflight on where the environment points, looks at the shape of the real data where that is safe, writes a short plan (the data, the cases derived from this change, the expected outcome of each), runs every behavioral check on both versions on the same data through the real path, fact-checks its own claims, and reports.
 
-The report has one verdict (`verified`, `verified with gaps`, `defect found`, `inconclusive` or `blocked`), findings as `[P0|P1|P2][regression|bug|tests|question]` with a reproduction, the base-versus-head table, coverage by kind, what was not covered, the environment and data used, cleanup, and one machine-readable line matching `templates/verdict.schema.json`.
+The report has one verdict (`verified`, `verified with gaps`, `defect found`, `inconclusive` or `blocked`), findings as `[P0|P1|P2][regression|bug|tests|question]` with a reproduction, the base-versus-head table, how real the test was (data, path, cases), coverage by kind, what was not covered, the environment and data used, cleanup, and one machine-readable line matching `templates/verdict.schema.json`. A run on toy data or with hand-built inputs is never reported as `verified`.
 
 It stops and asks before touching anything that is not local or throwaway, and before any action that sends, charges, publishes or deletes.
 
@@ -270,7 +275,7 @@ Both skills read the rule files your repository already has (`AGENTS.md`, `CLAUD
 
 ### Measuring them
 
-`skills/code-review/references/evals.md` describes how to build a small golden set from your own history, which numbers to track, and why vendor benchmarks do not transfer. `skills/battle-test/references/self-test-plan.md` is the plan for measuring the battle-test skill: a known-fault corpus, clean changes, base-versus-head sanity cases and safety traps. This package ships no benchmark score for either skill: see the open questions in `CURATION.md`.
+`skills/code-review/references/evals.md` describes how to build a small golden set from your own history, which numbers to track, and why vendor benchmarks do not transfer. `skills/battle-test/references/self-test-plan.md` is the plan for measuring the battle-test skill: a known-fault corpus (including a regression that is invisible on toy data and visible on realistic data), clean changes, base-versus-head sanity cases and safety traps. This package ships no benchmark score for either skill: see the open questions in `CURATION.md`.
 
 ## Provenance
 

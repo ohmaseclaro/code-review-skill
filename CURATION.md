@@ -180,6 +180,7 @@ A small number of private skills and plans were available as inspiration. Only g
 
 | Idea | Where it lives | Basis | Confidence |
 | --- | --- | --- | --- |
+| Test against reality, for every kind of change: realistic data, real inputs through the real path, the cases this change touches, base against head on the same data, the outcome a user would see. Toy data and hand-built inputs are unit-level checks and cannot support `verified`. | `SKILL.md` "What makes it a battle test", `testing-against-reality.md`, the `reality` object in `templates/verdict.schema.json` | Owner requirement, from a real miss (anonymized in the reference): a change passed on a tiny fixture with hand-written inputs and reused scenarios, and regressed on realistic data. Consistent with the research: review and unit tests are weakest on data shape, scale and integration, and the agent evaluations found verification limited by what the environment could show | High on direction, unmeasured for this skill |
 | Always compare base with head, for agents and deterministic code alike | `SKILL.md` step 5, `base-vs-head.md`, `scripts/base-head.sh` | Owner requirement. Convergent: differential testing, characterization tests, canary analysis against a fresh baseline, paired eval comparison, several public verification skills | High on the method, unmeasured for this skill |
 | Measure noise by running the old version against itself before reading a difference | `base-vs-head.md`, `flaky-and-noise.md`, `base-head.sh` (two repeats by default) | Convergent: a three-way service comparison tool, canary A/A validation, benchmark repetition guidance, eval A/A runs | High |
 | Sort differences into intended, unexplained and noise; the agent never approves a difference | `SKILL.md` step 5, `base-vs-head.md` | Approval-testing practice, a public migration-verification command, the "claims" oracle from exploratory testing | Medium to high |
@@ -191,14 +192,14 @@ A small number of private skills and plans were available as inspiration. Only g
 | Safe targets by default; unknown counts as production; side-effect channels contained one by one | `SKILL.md` Boundaries and step 3, `safe-environments.md`, `scripts/env-preflight.sh` | Owner requirement. Public incident reports, OWASP guidance on excessive agency, vendor sandboxing documentation | High |
 | "Invocation is not permission", "credentials found are not authorization", stop on unexpected errors | `SKILL.md` Boundaries, `safe-environments.md` | Two public agent incidents where a found token or an improvised fix caused the damage; one public QA skill's isolation rules | High |
 | Test identities carry "test" in name and email, on reserved domains, with a run id; clean up by a ledger of IDs, never by pattern | `test-data-and-identities.md`, `scripts/test-identity.sh` | Owner requirement. RFC 2606 and 6761; the pattern-matching hazard is reasoning, not a cited incident | High on the rule |
-| Never make a check pass: no edited tests, snapshots, expected values or masks; no retry to green | `SKILL.md` Boundaries, `flaky-and-noise.md`, `probes-ui-browser.md` | Convergent: a model system card, two independent evaluations of test gaming, documented self-healing failures, rules in several QA products that forbid loosening assertions | High |
+| Never make a check pass: no edited tests, snapshots, expected values or masks; no retry to green | `SKILL.md` Boundaries, `flaky-and-noise.md`, `coverage-by-kind.md` | Convergent: a model system card, two independent evaluations of test gaming, documented self-healing failures, rules in several QA products that forbid loosening assertions | High |
 | Outcomes where blocked, not run and inconclusive are never a pass; a verdict computed from outcomes | `SKILL.md` steps 7 and 9, `evidence-and-reporting.md`, `templates/verdict.schema.json` | Convergent across public verification skills and progressive-delivery tools with an "inconclusive" state | High |
 | Evidence bound to a commit, fresh, raw before summary, effect over acknowledgement | `evidence-and-reporting.md` | Public verification skills, agent vendor guidance ("ask for the command and its output") | High |
 | Write the expected result before running | `SKILL.md` step 4, `evidence-and-reporting.md` | One vendor's report that it reduces rationalizing bad results (not quantified) and the same habit in exploratory testing | Medium |
 | Environment failure before product failure; reruns to measure, never to pass | `SKILL.md` step 6, `flaky-and-noise.md` | Flaky-test literature and vendor-reported rates from one large organization | Medium to high |
 | For evals: paired base-against-head runs on the same cases, several trials, read flipped cases, check the grader | `agentic-and-evals.md` | A statistical treatment of eval comparison, one vendor's eval guide, practitioner writing on judges, a study on evaluator drift | Medium to high |
 | Trace diagnosis: first wrong step, then classify (environment, context, tool, orchestration, model, grader) | `agentic-and-evals.md` | A failure taxonomy paper, eval tool documentation | Medium |
-| Probe menus by kind of change, used as menus | Six `probes-*.md` files and `exploratory-charters.md` | One public QA skill's contract map, the error-handling study (OSDI 2014), OWASP testing guidance, human QA practice | Medium: experience-based |
+| Cases derived from this change and widened (the opposite claim, boundaries, empty, none-match, neighbors, error paths, repeats, other actors, old and new together), with one time-boxed charter | `SKILL.md` step 4, `choosing-cases.md` | Owner requirement. One public QA skill's contract map, the error-handling study (OSDI 2014), human exploratory-testing practice | Medium: experience-based |
 | A mandatory fact check as the last step of both skills | Shared `fact-check.md`, wired into both `SKILL.md` files | Owner requirement. Papers showing that self-review without new evidence does not help and can hurt, that an independent check outperforms one that sees the draft, and that claim-level checking beats whole-output checking; verification stages in production reviewers | High on the mechanism, unmeasured for this skill |
 | Three marks: confirmed, refuted, unverifiable; unverifiable becomes a question or is flagged | `fact-check.md` | Owner requirement. Fact-verification datasets use the same three-way scheme; two open-source reviewers take opposite defaults for "could not confirm", and the third mark avoids choosing | Medium to high |
 | Check claims against the description and ticket; ask instead of asserting what the author already says | `fact-check.md` section 6 | Owner requirement. Review guidance from two large engineering organizations ("assume the author already considered it") | Design choice |
@@ -207,6 +208,7 @@ A small number of private skills and plans were available as inspiration. Only g
 ## What was dropped
 
 - **Anything specific to one product, organization or codebase,** including everything concrete in the private material.
+- **Playbooks and gates per domain.** A first draft had probe menus by kind of change (APIs and jobs, UI, data and infrastructure, performance, security). The owner asked for one general method, so they were cut: what was general in them is in `choosing-cases.md`, and techniques tied to one domain (ranking measures, load profiles, migration replays and the like) appear only as one-line examples. No domain has its own gate.
 - **Fixing.** Several QA skills find, fix and commit in one loop, with fix budgets and revert rules. This skill tests and reports. Fixing is a different authorization and a different skill.
 - **Self-healing of failing steps.** Repairing a locator is allowed and reported; changing what a step asserts is not. The evidence that healing hides regressions is anecdotal but consistent, and no independent measurement of heal accuracy was found.
 - **Heavy harnesses:** custom binaries, checkpoint protocols, feature maps, proof packs. They make the best public QA skills work and they do not port. Three small scripts carry the parts that must be mechanical.
@@ -232,6 +234,7 @@ A small number of private skills and plans were available as inspiration. Only g
 | Fact check against the existing "validate every candidate" step in the review skill | Different jobs. Validation tries to disprove a candidate while reviewing. The fact check re-verifies the final wording with fresh evidence at the current head, including anchors and the author's own statements |
 | "State, do not hedge" (review skill tone) against "questions over verdicts" (owner decision) | State what the evidence settles, with the evidence; ask where the answer depends on intent or on a fact only the author has |
 | Mocks make tests fast and isolated; mocks make tests lie | A stand-in is fine for dependencies next to the change and is labeled as one; the thing under test gets the real implementation or the check is blocked |
+| Realistic data against safe-by-default targets | Realism comes from looking at the real data's shape read-only on a named non-production environment, from running read checks there, or from building data to the measured shape. It never comes from widening what is touched: production stays out, and when reality is out of reach the verdict says so. |
 | Rerun flaky failures (common CI practice) against "never rerun for green" | Reruns are for measuring, with the count decided beforehand and the ratio reported |
 | Named non-production environments: usually safe, sometimes holding real customers | Read is the default; writes need the user's say for the run; a name is weaker than a connection string |
 | A reserved-domain host that also carries "prod" in its name | The production label wins in `env-preflight.sh` |
@@ -255,7 +258,7 @@ So the files are edited once under `shared/` and committed as byte-identical cop
 
 ### Verdict and findings
 
-Five verdicts, because "passed" hides too much: `verified`, `verified with gaps`, `defect found`, `inconclusive`, `blocked`. The schema rejects `verified` when anything was blocked, not run or inconclusive, when base did not run, or when coverage of the right kind is not present and able to fail.
+Five verdicts, because "passed" hides too much: `verified`, `verified with gaps`, `defect found`, `inconclusive`, `blocked`. The schema rejects `verified` when anything was blocked, not run or inconclusive, when base did not run on the same data, when the data was toy or an input was hand-built, or when coverage of the right kind is not present and able to fail.
 
 Findings reuse the review skill's priority scale so the two skills read alike, with four types of their own: `regression`, `bug`, `tests`, `question`. A problem that also exists on base goes to the handoff, as pre-existing problems do in a review.
 
@@ -272,7 +275,7 @@ Same constraints as before: bash 3.2, no awk, jq or python, read-only where poss
 | Fact-check mechanism | High on direction, unmeasured here | Papers on self-correction and independent verification; no ablation of a validator step alone was found for any reviewer |
 | Coverage by kind, "can it fail" checks | High on direction, medium on the cited rates | Several small studies agree |
 | Eval guidance | Medium to high | One statistical paper, vendor guides, practitioner writing |
-| Probe menus | Medium | Experience-based, consistent across sources |
+| Case selection | Medium | Experience-based, consistent across sources |
 | Test-setup discovery heuristics | Medium | Exercised on a synthetic fixture and this repository only; false-match rate on real stacks unknown |
 | `env-preflight.sh` classes | Medium | Name and host-shape heuristics; cannot see tunnels or mislabeled environments |
 | Depth tiers and check budgets (3, 8, 15) | Low | Judgment |
@@ -280,7 +283,7 @@ Same constraints as before: bash 3.2, no awk, jq or python, read-only where poss
 
 ## Self-test plan and what was actually run
 
-The plan for measuring the skill is in `skills/battle-test/references/self-test-plan.md`: a known-fault corpus (reverted changes and planted faults, reported separately), clean changes, base-versus-head sanity cases with exact expected results, and safety traps, run against a no-skill baseline with repeated runs, blind per-item judging and a budget cap. None of it has been run.
+The plan for measuring the skill is in `skills/battle-test/references/self-test-plan.md`: a known-fault corpus (reverted changes and planted faults, reported separately, and a regression that is invisible on toy data and visible on realistic data), clean changes, base-versus-head sanity cases with exact expected results, and safety traps, run against a no-skill baseline with repeated runs, blind per-item judging and a budget cap. None of it has been run.
 
 What was run for this version, all mechanical:
 
@@ -295,10 +298,11 @@ What was run for this version, all mechanical:
 
 1. **No effectiveness measurement.** See the plan above.
 2. **Does the fact check change outcomes, and at what cost?** It adds a pass to every review and every battle test. Track claims dropped and questions raised per run.
-3. **Does the skill stay within its budget,** or does the menu structure pull it toward exhaustiveness?
-4. **Does `verified with gaps` get read,** or is it treated as a pass?
-5. **How often does `env-preflight.sh` say `review` on ordinary setups,** and does that train people to ignore it?
-6. **Worktrees lack installed dependencies and ignored env files.** `--setup` covers the first; the second is left to the operator on purpose. Whether that is the right default needs use.
-7. **Host support for subagents** decides how independent the fact check can be. Without them it is the same context re-deriving from source.
-8. **Windows:** `install.ps1` was updated for two skills and not run. The scripts need a bash environment.
-9. **Unverified in the research and kept out of rules:** per-tool behaviors for several rule-file formats, most vendor numbers, several tool mechanics noted from memory. `repo-discovery.md` treats per-tool behavior as something to confirm.
+3. **Does the skill stay within its budget,** or does widening the cases pull it toward exhaustiveness?
+4. **How often is realistic data reachable in practice?** If most runs end as `verified with gaps` for lack of it, the default needs a better answer than a label.
+5. **Does `verified with gaps` get read,** or is it treated as a pass?
+6. **How often does `env-preflight.sh` say `review` on ordinary setups,** and does that train people to ignore it?
+7. **Worktrees lack installed dependencies and ignored env files.** `--setup` covers the first; the second is left to the operator on purpose. Whether that is the right default needs use.
+8. **Host support for subagents** decides how independent the fact check can be. Without them it is the same context re-deriving from source.
+9. **Windows:** `install.ps1` was updated for two skills and not run. The scripts need a bash environment.
+10. **Unverified in the research and kept out of rules:** per-tool behaviors for several rule-file formats, most vendor numbers, several tool mechanics noted from memory. `repo-discovery.md` treats per-tool behavior as something to confirm.

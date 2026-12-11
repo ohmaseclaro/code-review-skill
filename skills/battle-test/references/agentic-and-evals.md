@@ -2,6 +2,8 @@
 
 Use when: the change touches prompts, model choice or parameters, agent tools or their descriptions, retrieval, routing between agents, or the eval suite itself.
 
+The five conditions of a battle test apply here unchanged: realistic cases (drawn from what real users send, not a few tidy prompts), the real agent path (the real model and tools, not a mocked model), the cases this change touches, base against head on the same cases, and the outcome judged, not the transcript's tone.
+
 Core fact: a single run of an agent on a single input is an anecdote. Outputs vary between runs even at temperature zero, many answers are acceptable, and small early differences compound over a multi-step trajectory. So the unit-test habit does not transfer: the regression check for agent behavior is an eval, read statistically, base against head.
 
 ## 1. Find the evals that cover the change

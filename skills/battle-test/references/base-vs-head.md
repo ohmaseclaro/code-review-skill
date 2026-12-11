@@ -1,6 +1,6 @@
 # Base versus head
 
-Use when: before the first comparison, when results are unstable, when the two sides cannot share a starting state, or when you are unsure whether a difference is real.
+Use when: before the first comparison, when results are unstable, when the two sides cannot share data or a starting state, when base cannot be deployed beside head, or when you are unsure whether a difference is real.
 
 Why always compare: writing an oracle by hand is the expensive part of testing. The previous version is a cheap one. It replaces "is this right?" with "is this the same as before, and if not, is the difference intended?". The same idea sits behind differential testing, characterization tests, canary analysis, shadow traffic and paired eval runs. It applies to an agent as much as to deterministic code.
 
@@ -14,8 +14,8 @@ Its limits are the same everywhere:
 
 1. **Pin both commits.** Base is the merge-base with the target branch, not the tip of a stale local branch. Record both SHAs.
 2. **Two checkouts.** `scripts/base-head.sh` creates detached worktrees in a temporary directory and removes them on exit. A worktree has no installed dependencies, no build output and no git-ignored env files: pass `--setup` for the first two, and decide deliberately about the third.
-3. **Same everything else:** command, inputs, fixtures, seed, flags, dependency versions from each side's own lockfile, toolchain, machine.
-4. **Same starting state,** separately for each side (see `test-data-and-identities.md`).
+3. **Same data.** Both sides read the same realistic data: the same store read-only, or two stores built from the same source. A comparison on different data compares the data.
+4. **Same everything else:** command or request, inputs, flags, dependency versions from each side's own lockfile, toolchain, machine, and the same starting state for each side when the check writes (see `test-data-and-identities.md`).
 5. **Measure the noise first.** Run base twice. What differs between two runs of base is noise. The script does this with the default of two repeats per side.
 6. **Run both sides, interleaved,** not all of base and then all of head. Caches, load and time drift otherwise side with one version.
 7. **Read the difference** only after subtracting the noise.
@@ -59,7 +59,7 @@ When head contains several changes and one difference, bisect the commits of the
 - Replace volatile fields with a named placeholder, not a deletion: timestamps, generated IDs, request and trace IDs, ports, temp paths, durations. `--mask` does this and keeps the raw output.
 - Every mask also hides a regression in that field. Mask the narrowest pattern that works, and list every mask in the report. Widening a mask until the difference disappears is a way of making a check pass.
 - Sort where order is not part of the contract: object keys, sets returned as lists. Do not sort where order is the behavior.
-- Compare status, headers and body separately for HTTP: a header-only change (caching, content type) is real behavior.
+- Compare every part of the result that is behavior, not only the body. For a web response, for example, a changed status or header is a real difference.
 - Compare structurally where you can (`jq -S`, a JSON differ) and report paths, not line numbers.
 - For database effects, compare what each side changed from the common starting state, not the two end states. Match rows by natural keys, not generated IDs.
 
@@ -77,11 +77,22 @@ When head contains several changes and one difference, bisect the commits of the
 
 ## Fresh inputs
 
-Cases the author already ran prove the least. For a behavior-preserving change, add a few inputs development did not use (boundaries, empty and very large values, unusual order) and feed them to both sides. For a pure function, the strongest cheap form is a property: for generated inputs, new equals old. Use the repository's property-testing library if it has one; do not add one.
+Cases the author already ran prove the least. Add inputs development did not use, taken from the real data's shape where possible (`choosing-cases.md`), and feed them to both sides. For a pure function, the strongest cheap form is a property: for generated inputs, new equals old. Use the repository's property-testing library if it has one; do not add one.
 
-## Deployed targets
+## When base cannot run beside head
 
-The same method applies to a deployed preview against the current deployment, when the user grants the target: capture a baseline, compare by identity (which console errors, which failing requests), not by count, and classify what you could not determine as unknown, not as broken.
+Sometimes only one version can be deployed where the realistic data is. Then use an environment that is known to run base, and prove that it does before trusting it:
+
+- Read the commit it runs from wherever the environment reports it (a version endpoint, a build label, a deploy record), and compare it with base. It must be base, or an ancestor of base with no difference on the paths the change touches:
+
+  ```bash
+  git merge-base --is-ancestor <env-commit> <base-sha> && git diff --quiet <env-commit> <base-sha> -- <changed paths>
+  ```
+
+- Show the two environments hold comparable data for the cases you run: the same shape, and the same expected records present.
+- If either cannot be shown, say the comparison could not be proven, and report the result as head-only.
+
+Both environments are read-only for this purpose unless the user says otherwise. Compare by identity (which records, which errors), not by count, and classify what you could not determine as unknown, not as broken.
 
 ## What to report
 

@@ -43,7 +43,7 @@ In probes you write yourself: wait on the condition (the port answers, the row e
 - The noise floor is what differs between two runs of the same side. Measure it before reading a base-versus-head difference (`base-vs-head.md`).
 - A count means nothing without it: "37 fields differ" needs "and 35 of them also differ between two runs of base".
 - Checking many metrics or fields at once produces a few chance differences. Look for the ones that repeat.
-- Timing is the noisiest measurement of all. See `probes-performance.md` before quoting a number.
+- Timing is the noisiest measurement of all. Interleave the two sides, repeat, and report the spread before quoting a number; where you can, count work (queries, calls, bytes) instead of timing it.
 
 ## New skips are evidence
 

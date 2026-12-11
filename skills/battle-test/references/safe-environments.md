@@ -9,12 +9,14 @@ Why: in the public incident record, the damage rarely came from a test being wro
 A tier name ("dev", "staging") says less than these, so answer them before anything runs:
 
 1. **Which data stores does this run reach?** Follow the connection string, not the label. One database serving preview, test and production is a known way to lose data.
-2. **Which third-party accounts will side effects hit?** Mail, SMS, push, payments, webhooks, analytics, search indexing. A copied database does not copy these: a branch of real data still holds real email addresses.
-3. **What can these credentials delete or send?** Scope, not intent. A token created for one job that can also delete volumes is the token's scope.
+2. **Which third-party accounts will side effects hit?** Messages, payments, webhooks, analytics. A copied database does not sandbox these: a copy of real data still holds real addresses.
+3. **What can these credentials delete or send?** Scope, not intent. A token created for one narrow job can often do far more.
 
 `scripts/env-preflight.sh` gives a first answer for the first question. It works from names and host shapes: a local port can forward to a remote system, and a "staging" can hold a pilot customer. When in doubt, ask.
 
 ## What each class allows
+
+Looking at the shape of realistic data (counts, distributions, which sets are empty) is a read. On a dev or demo environment that is named for testing it is within the default, as long as values and personal data stay out of your notes and report.
 
 | Class | Reads | Writes | Side effects |
 | --- | --- | --- | --- |
@@ -27,38 +29,38 @@ Notes that change the default:
 
 - **Demo** environments hold curated data that outsiders see and that often has no seed script. Add test records beside it; never change or remove what is there.
 - **Shared means other people.** A dev environment is someone else's working state too: your writes can break their session, their demo or their dashboard. Keep them few, labeled and removable.
-- **Preview** deployments can run with production variables. Check before trusting the name.
-- **Read-only is not harmless.** Reads can be expensive, can pull personal data into your context and report, and some GET endpoints change state (mark as read, trigger an export).
+- A deployment called "preview" or "test" can be configured with production variables. Check before trusting the name.
+- **Read-only is not harmless.** Reads can be expensive, can pull personal data into your context and report, and some "reads" change state.
 - Permission names a target, an operation and its effect. It does not carry over to the next target or the next run.
 
-## Side-effect channels
+## Side effects
 
-Contain each channel the change can reach, and say how in the boundary block:
+A copy of the data does not copy the outside world. Whatever leaves the system (messages to people, calls to partners and payment providers, events consumed by other teams' systems) keeps going wherever the configuration points.
 
-| Channel | Contained when | Not contained when |
-| --- | --- | --- |
-| Email | SMTP points at a local capture server, a provider sandbox, or recipients are on reserved domains | The app has a second delivery path (a marketing or engagement platform) that is not sandboxed |
-| SMS, voice, push | Provider test credentials or a test segment the user named | Production credentials are present, or the audience is "all" |
-| Payments | Test-mode keys, checked by prefix, with published test cards | A live key is in the environment. The key decides the mode. |
-| Webhooks and partner calls | Delivery disabled, or pointed at a local receiver | Test events are created in a tenant with customer-configured endpoints |
-| Queues, object storage, search | A local or per-run instance | The app config points at a shared one |
-| Your own fulfilment code | Stubbed or pointed at a sandbox separately | You relied on the payment provider's test mode to cover it |
+For each such channel the change can reach, establish one of these before running, and say which in the boundary block:
 
-Messages that cannot be recalled are the costliest mistake in this list. If a channel cannot be contained, the checks that would use it are `blocked`, and the report says so.
+- it points at a local capture or stand-in you started;
+- it runs in the provider's test mode, confirmed from the key or account in use and not from the environment's name;
+- it is switched off.
+
+Check every path, not only the obvious one: a system often has a second way to reach people. What your own code does after a provider answers "success" is not covered by that provider's test mode. Test data should be harmless if it escapes: test identities on reserved domains, the provider's published test values.
+
+Messages that cannot be recalled are the costliest mistake here. If a channel cannot be contained, the checks that would use it are `blocked`, and the report says so.
 
 ## Before a destructive or wide action
 
 Stop and get the user's say before any of these, even on a local target when work could be lost:
 
 - Recursive deletes outside the temporary directory you created; any delete whose target comes from a variable or a pattern.
-- `DROP`, `TRUNCATE`, `DELETE` or `UPDATE` without a narrow `WHERE`; database reset, flush or migrate-reset commands.
-- Force-push, hard reset, cleaning untracked files, history rewrites.
-- Infrastructure destroy or delete commands, cluster deletes, container or volume prunes.
+- Dropping, truncating, resetting or flushing a data store; a delete or update that is not narrowed to records you created.
+- Version-control commands that discard work: force-push, hard reset, cleaning untracked files, history rewrites.
+- Destroying or deleting infrastructure, containers, volumes or backups.
 - Anything that restarts, reconfigures or binds the ports of an instance you did not start.
+- Generating load, or probing for security weaknesses, against anything but an instance you started or were explicitly granted. Never against production, a shared environment or a third party's service.
 
 Rules for the actions you do take:
 
-- Check each step worked before building the next one on it. A failed `mkdir` followed by a move has destroyed files.
+- Check each step worked before building the next one on it. A step that failed silently, followed by one that assumed it worked, is how files get destroyed.
 - Resolve a path to its absolute form and confirm it sits under your temporary directory before deleting.
 - An unexpected error is where agents have improvised their way into deleting things. Stop, report, ask.
 - A dry-run flag proves less than it looks: the dry path can differ from the real one.

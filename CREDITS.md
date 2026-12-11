@@ -162,7 +162,7 @@ Added in 0.2.0. The same rule applies: ideas only, every sentence written for th
 
 ### Practice
 
-- James Bach and Michael Bolton (Rapid Software Testing, session-based test management, the heuristic test strategy model, consistency oracles), and Elisabeth Hendrickson (charters, test heuristics), behind `exploratory-charters.md`.
+- James Bach and Michael Bolton (Rapid Software Testing, session-based test management, the heuristic test strategy model, consistency oracles), and Elisabeth Hendrickson (charters, test heuristics), behind the case-widening table and the time-boxed charter in `choosing-cases.md`.
 - Charity Majors on why staging is not production.
 - The public write-ups on reproducible bug reports and minimal reproductions cited by the sources above.
 

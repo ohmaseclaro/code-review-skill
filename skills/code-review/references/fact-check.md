@@ -12,6 +12,8 @@ It does not replace the main pass. Earlier you looked for problems and tried to 
 
 Resolve the head commit now (`git rev-parse HEAD`, or the platform's head SHA for a PR or MR). If it moved since the main pass, every claim made against the old head is stale: re-check it at the new head or drop it. Confirm the checkout you read or ran is at that commit and has no stray local changes.
 
+Anything you are about to report about live state (a PR or ticket being open, merged or approved, CI being green, a comment being unanswered, an environment running a given commit) is read again now, not recalled.
+
 ## 2. Split the output into claims
 
 A claim is one checkable statement that stands alone: who, what, where, at which commit. "This will throw" is not checkable. "`parseConfig()` in `src/config.ts` throws `TypeError` when `opts` is undefined" is.

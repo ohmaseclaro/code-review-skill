@@ -60,12 +60,12 @@ Base or head version: when the change edits rule, CI or test-config files, or th
 Trust order for commands: what CI runs, then declared scripts, then prose. A README that says `npm test` while CI runs another command means CI is what gates a merge.
 
 - **Prefer the wrapper over the raw tool.** `make test` or a package script usually sets environment variables, config files or services the bare runner would miss. Read the wrapper's body first (`make -n <target>`, `task --dry <task>`).
-- **Check for stubs.** The default `npm init` test script exits 1 on purpose. A `test` target can be an echo or only a linter.
+- **Check for stubs.** A generated placeholder script can exit with an error on purpose, and a `test` target can be an echo or only a linter.
 - **The lockfile decides the package manager.** Running another one rewrites the lockfile.
 - **Respect toolchain pins** (`.nvmrc`, `.tool-versions`, `rust-toolchain.toml`, `global.json` and similar). A wrong version produces failures that look like regressions.
 - **Monorepos: run what the change affects,** using the workspace tool's changed-since form, and say that the full suite was left to CI.
-- **A runner reads one config.** pytest takes the first matching config file and never merges them. Reporting "found config X" without checking which one wins can mislead.
-- **List before running** where the runner supports it (`pytest --collect-only -q`, `jest --listTests`, `vitest list`, `cargo nextest list`, `dotnet test --list-tests`). The list shows the real layer split and catches "zero tests collected", which several runners report as success.
+- **A runner may read only one config.** Some take the first matching config file and never merge. Reporting "found config X" without checking which one wins can mislead.
+- **List before running** where the runner supports it (most have a collect-only or list mode). The list shows the real layer split and catches "zero tests collected", which several runners report as success.
 
 From each CI job, read: the commands and their working directory, the triggers (a nightly-only suite is real but not a merge gate), the matrix (a local run covers one cell), the `services:` blocks (the cleanest statement of what the tests need), the secret and variable names referenced, and the soft-failure markers (`continue-on-error`, `allow_failure`, `|| true`), which mark advisory or known-failing checks. A job bound to a deploy `environment:` is a deploy, not a test: do not replicate it. Whether a check is required lives in branch protection, not in the YAML (`gh pr checks <n> --required` on GitHub). Read CI and replay its steps; do not execute the workflow file.
 
@@ -78,7 +78,7 @@ From each CI job, read: the commands and their working directory, the triggers (
 
 ## 7. What a run needs, and where it may point
 
-- **Data.** Seeds, fixtures, factories, snapshots and recorded responses: find them and reuse them before inventing data. Fixtures and recordings can contain real data or secrets, so check their origin before quoting them anywhere.
+- **Data.** Seeds, fixtures, factories, snapshots and recorded responses: find them and reuse them before inventing data. Note how they compare with real data in volume and distribution: seeds are usually small and balanced, and whatever depends on proportions or scale will not show on them. Fixtures and recordings can contain real data or secrets, so check their origin before quoting them anywhere.
 - **Services.** Compose files, devcontainers and CI `services:` blocks say what to start and which test credentials the suite expects.
 - **Env files.** Test runners and eval tools often load `.env` files by themselves. A git-ignored `.env` holding staging or production values can be picked up by a run the repository meant to be local. Inventory variable names and where host-like values point; never print a value.
 - **Environments.** Classify every target a run could reach:

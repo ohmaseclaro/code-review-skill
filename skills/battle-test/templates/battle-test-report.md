@@ -7,7 +7,9 @@ Layouts for the output. Delete every section and line that has nothing specific 
 ```text
 Target: <what will run, and where> (class: <local | non-production | unknown>)
 Base: <sha>   Head: <sha>
-Writes: <what will be created or changed, and in which store>
+Data: <where the realistic data is, and how its shape will be looked at: read-only counts and distributions>
+Reads: <what will be read, and from which store>
+Writes: <what will be created or changed, and in which store> / none
 Side effects: <channel>: <how it is contained>; <channel>: <how it is contained>
 Not touching: <the shared or production things in reach that stay untouched>
 Depth and budget: <smoke | standard | deep>, about <n> checks
@@ -16,9 +18,9 @@ Depth and budget: <smoke | standard | deep>, about <n> checks
 ## Plan (step 4)
 
 ```text
-| # | Check | Kind | Expected on head | Expected on base |
-| --- | --- | --- | --- | --- |
-| 1 | <command or steps> | <repo test | probe | eval | coverage check> | <written before running> | <same | differs: how> |
+| # | Case (from which claim, widened how) | Check: the real input and where it enters | Data | Expected outcome on head | Expected on base |
+| --- | --- | --- | --- | --- | --- |
+| 1 | <claim, or: boundary | empty | none-match | opposite | neighbor | error path of claim n> | <request, command or steps> | <realistic | matched | toy> | <what a user would see, written before running> | <same | differs: how> |
 ```
 
 ## Full report
@@ -47,9 +49,17 @@ Intended differences (announced by the change, for you to confirm):
 
 Noise: <what differed between two runs of the same side, and the masks used>
 
+## How real the test was
+
+- Data: <realistic: which environment or dataset, and how it resembles production | matched: the properties reproduced | toy>
+- Path: <real: where the inputs entered | partial: the stage that could not run | hand-built>
+- Cases: <derived from this change: claims plus the families used to widen them>
+- Base side: <same data, run beside head | an environment on base, proven by ... | not proven | none>
+- Unit-level checks (toy data or hand-built input, not part of the verdict's support): <list> / none
+
 ## Coverage by kind
 
-- Kind of change: <deterministic | agentic | UI | data | config or infrastructure | performance>
+- Kind of change: <deterministic | agentic | both>
 - Coverage that fits: <what exists for the changed behavior, with paths>
 - Can it fail: <ran against base: result> <broke the code once in a scratch copy: result> <not checked: why>
 - Gap: <what is missing, as stated in the findings, or "none found">
@@ -93,7 +103,7 @@ Noise: <what differed between two runs of the same side, and the masks used>
 ````markdown
 ## Verdict: <verdict>
 
-Ran <the repository's checks for the touched area> and <the main path> on base <sha> and head <sha>, <target>.
+Ran <the repository's checks for the touched area> and <the main path> on base <sha> and head <sha>, <target>, on <realistic | matched | toy> data.
 <Result in one sentence.> Not covered: <what a smoke check leaves out>.
 
 ```json
