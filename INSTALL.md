@@ -1,13 +1,14 @@
 # Install
 
-The skill is the folder `skills/code-review/`. Every host below loads that same folder; the installers only put it in the right place.
+The package holds two skills, each one self-contained folder: `skills/code-review/` and `skills/battle-test/`. Every host below loads those same folders; the installers only put them in the right place. By default both are installed; `--skill code-review` or `--skill battle-test` picks one.
 
 ## Quick start
 
 ```bash
 git clone https://github.com/ohmaseclaro/code-review-skill && cd code-review-skill
 ./install.sh --dry-run          # show the plan for the hosts found on this machine, write nothing
-./install.sh                    # global install for detected hosts, symlinks, asks Y/n
+./install.sh                    # both skills, global, for detected hosts, symlinks, asks Y/n
+./install.sh --skill battle-test   # only one skill (comma list, or "all")
 ./install.sh --scope project    # install into the current repository instead
 ```
 
@@ -21,36 +22,37 @@ The piped form makes one request, to `$REPO_URL/archive/refs/heads/$REF.tar.gz` 
 
 ## Hosts and targets
 
-`--host` takes `claude`, `cline`, `agents`, `detected` (default), `all` (`claude,cline,agents`), or any name in the table below. Hosts that read the shared `agents` folder are installed there once, so a host never sees the skill twice.
+`--host` takes `claude`, `cline`, `agents`, `detected` (default), `all` (`claude,cline,agents`), or any name in the table below. Hosts that read the shared `agents` folder are installed there once, so a host never sees a skill twice. `<skill>` below is `code-review` and `battle-test`, or the ones chosen with `--skill`.
 
 | Flag | Writes to (global) | Writes to (`--scope project`) |
 | --- | --- | --- |
-| `claude` | `~/.claude/skills/code-review` | `<repo>/.claude/skills/code-review` |
-| `cline` | `~/.cline/skills/code-review` | `<repo>/.cline/skills/code-review` |
-| `agents`, `codex`, `cursor`, `gemini`, `copilot`, `opencode`, `windsurf`, `amp`, `roo`, `kilo`, `goose`, `junie`, `zed` | `~/.agents/skills/code-review` | `<repo>/.agents/skills/code-review` |
-| `--path DIR` | `DIR/code-review` | same |
+| `claude` | `~/.claude/skills/<skill>` | `<repo>/.claude/skills/<skill>` |
+| `cline` | `~/.cline/skills/<skill>` | `<repo>/.cline/skills/<skill>` |
+| `agents`, `codex`, `cursor`, `gemini`, `copilot`, `opencode`, `windsurf`, `amp`, `roo`, `kilo`, `goose`, `junie`, `zed` | `~/.agents/skills/<skill>` | `<repo>/.agents/skills/<skill>` |
+| `--path DIR` | `DIR/<skill>` | same |
 
-Adapters for hosts or modes without skills (project scope only; each also installs the skill into `.agents/skills`):
+Adapters for hosts or modes without skills (project scope only; each also installs the selected skills into `.agents/skills`):
 
 | Flag | Writes | Notes |
 | --- | --- | --- |
-| `agents-md` | marked block in `AGENTS.md` | pointer to `.agents/skills/code-review/SKILL.md` |
-| `copilot-instructions` | marked block in `.github/copilot-instructions.md` | pointer only |
-| `cursor-rule` | `.cursor/rules/code-review.mdc` | whole file, `alwaysApply: false` |
+| `agents-md` | marked block in `AGENTS.md` | one pointer line per installed skill, to `.agents/skills/<skill>/SKILL.md` |
+| `copilot-instructions` | marked block in `.github/copilot-instructions.md` | pointers only |
+| `cursor-rule` | `.cursor/rules/<skill>.mdc` | one whole file per skill, `alwaysApply: false` |
 | `aider` | marked block in `CONVENTIONS.md` | Aider does not load it by itself; the installer prints the `read:` line for `.aider.conf.yml` and does not edit that file |
 
-A marked block sits between `<!-- BEGIN code-review-skill ... -->` and `<!-- END code-review-skill -->`. Uninstall removes only that block, and the rest of the file comes back byte for byte (a file the installer created is deleted when nothing else is left in it).
+A marked block sits between `<!-- BEGIN code-review-skill ... -->` and `<!-- END code-review-skill -->`. There is one block per file, listing every skill of this package installed there: installing a second skill refreshes the block, and uninstalling one skill keeps the pointer to the other. A block written by the 0.1.0 installer is recognized and refreshed in place. When the last skill is uninstalled the block is removed, and the rest of the file comes back byte for byte (a file the installer created is deleted when nothing else is left in it).
 
 ## Flags and behaviour
 
 | Flag | Meaning |
 | --- | --- |
+| `--skill LIST` | comma list of `code-review`, `battle-test`, or `all` (default). Applies to install, `--update`, `--uninstall`, `--list` and `--check` |
 | `--scope global\|project` | home directory (default) or the current git repo, else the current directory |
 | `--mode symlink\|copy` | symlink from a clone (default; `git pull` updates it), copy when piped |
 | `--update` | replace a copy this installer made when it is outdated |
 | `--uninstall` | remove only what this installer made |
 | `--list` | state of every skill target, both scopes |
-| `--check` | validate the package: frontmatter name matches the folder, every `references/` file named in SKILL.md exists, scripts parse, JSON parses, plugin has no hooks |
+| `--check` | validate the package: frontmatter name matches the folder, every `references/`, `scripts/` and `templates/` file named in a SKILL.md exists, scripts parse and are executable, JSON parses, each skill's copy of the shared files is identical to `shared/`, plugin has no hooks |
 | `--dry-run` | print the plan, write nothing |
 | `--yes` | skip the Y/n prompt. With no terminal and no `--yes` it exits 2 |
 | `--force` | back up and replace a different item of the same name; also allows running as root |
@@ -59,7 +61,11 @@ The plan is always printed before anything is written. A different skill, symlin
 
 Exit codes: 0 ok, 1 runtime error, 2 usage error or nothing detected or no terminal to confirm on, 3 collision, 4 `--check` failed, 5 refused as root, 6 download or archive problem, 7 declined at the prompt.
 
-Windows: `install.ps1` (copy by default, symlink needs privileges). It is untested on Windows, covers only `claude`, `cline`, `agents` and `--path`, and has no adapters or piped mode.
+Windows: `install.ps1` (copy by default, symlink needs privileges; `-Skill` selects skills). It is untested on Windows and was not run at all for this version, covers only `claude`, `cline`, `agents` and `-Path`, and has no adapters or piped mode.
+
+## Shared files
+
+`repo-discovery.md`, `fact-check.md`, `discover-rules.sh` and `discover-test-setup.sh` are used by both skills. A skill is installed as one folder (a symlink to it, a copy of it, a plugin, or a third-party installer that takes `skills/<name>`), so it cannot rely on anything outside that folder at run time. The shared files are therefore edited once under `shared/` and committed as identical copies inside each skill; `shared/sync.sh` makes the copies and `./install.sh --check` fails when one differs. Nothing extra is installed, and either skill works alone.
 
 ## Claude Code plugin
 
@@ -68,7 +74,7 @@ Windows: `install.ps1` (copy by default, symlink needs privileges). It is untest
 /plugin install code-review-skill@code-review-skill
 ```
 
-The plugin is this repository root (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `skills/`). It declares no hooks. Plugin skills are namespaced by the plugin name. Checked here with `claude plugin validate` and a local `marketplace add` and `install` in a throwaway config directory; not tested against a GitHub remote because nothing is published.
+The plugin is this repository root (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `skills/`) and provides both skills. It declares no hooks. Plugin skills are namespaced by the plugin name (`code-review-skill:code-review`, `code-review-skill:battle-test`). Version 0.2.0 was checked with `claude plugin validate` in a throwaway config directory, which lists both skills and warns only about the missing author and icon; the local `marketplace add` and `install` run done for 0.1.0 was not repeated, and nothing was tested against a GitHub remote.
 
 ## Other installers
 

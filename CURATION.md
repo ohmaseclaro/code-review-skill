@@ -1,4 +1,6 @@
-# Curation notes
+# Curation notes: code-review skill
+
+The battle-test skill and the pieces shared by both skills have their own section at the end of this file.
 
 How this package was distilled: what was kept, what was dropped, where sources disagreed, how sure each part is, and what is still open. Sources are listed in `CREDITS.md`.
 
@@ -26,7 +28,7 @@ Everything in the package is written in its own words. Nothing was copied from a
 | A verifier that drops only on a stated reason | `validation-and-false-positive-control.md` | Source code of two open-source reviewers | Medium to high |
 | Verdict before reasoning in the verifier | `validation-and-false-positive-control.md` | One paper (77.1% against 65.8% precision) | Medium |
 | No numeric confidence in the output, an evidence ladder instead | `validation-and-false-positive-control.md`, the `confidence` enum in the schema | Self-rated severity reported as close to random, a public plugin that removed its 0 to 100 score, user complaints about misleading scores | Medium |
-| Discover the repository's own rules, nearest file wins, quote before citing | `SKILL.md` step 2, `repo-rules-discovery.md`, `scripts/discover-rules.sh` | Documentation of many tools, plus the study showing that 42% of rejected bot comments were valid but mismatched with team practice | High that the files exist, medium on each tool's exact semantics |
+| Discover the repository's own rules, nearest file wins, quote before citing | `SKILL.md` step 2, `repo-discovery.md` (shared), `repo-rules-citing.md`, `scripts/discover-rules.sh` | Documentation of many tools, plus the study showing that 42% of rejected bot comments were valid but mismatched with team practice | High that the files exist, medium on each tool's exact semantics |
 | Depth by risk, with size as one signal | `SKILL.md` step 3, `scripts/diff-triage.sh` | Tiering published by two large deployments, a routing lesson that size alone misroutes | Medium |
 | Priority, type and verdict discipline | `SKILL.md` steps 6 and 7 | The `review-pr` skill, the Codex rubric, Conventional Comments | Design choice |
 | Follow-up rounds: a ledger, only what changed, respect a reasoned "won't fix" | `re-review-protocol.md` | Convergent across three vendors | Medium to high |
@@ -67,7 +69,7 @@ Everything in the package is written in its own words. Nothing was copied from a
 | One public plugin's README describes a score threshold of 80, its command uses per-finding validation with no score | The command is current and the README is stale. The skill validates and prints no score. |
 | Single agent or many | Repeated aggregated runs more than doubled recall in one benchmark, at a cost many hosts cannot pay. Single agent by default, multi-agent as an option at the deep tier. |
 | Affiliation of arXiv 2505.17928 given as two different companies | Checked: Lu et al., ICML 2025, authors mostly at Kuaishou. Not material to the skill. |
-| Whether Copilot code review reads custom instructions from base or head | Checked: head branch since a July 2026 changelog. `repo-rules-discovery.md` treats per-tool behavior as something to confirm. |
+| Whether Copilot code review reads custom instructions from base or head | Checked: head branch since a July 2026 changelog. `repo-discovery.md` treats per-tool behavior as something to confirm. |
 | A 4,000-character limit on Copilot review instructions | Unresolved. The advice to keep rule files short does not depend on it. |
 | Heading that Codex looks for in `AGENTS.md`: "Review guidelines" or "Code Review Rules" | Both appear in official material. The skill matches either. |
 | c-CRAB quoted as "about 40%" | Best single tool 32.1%, union of four 41.5%. Quoted precisely or not at all. |
@@ -156,3 +158,147 @@ Bash 3.2 with no awk, jq or python, so that they run on a stock macOS and in min
 - The scripts are heuristics. Path and keyword matches point at where to look.
 - Rule-scope globs are approximated, so the skill reads a rule file before citing it.
 - All text is in English.
+
+---
+
+# Curation notes: battle-test skill and the shared pieces (0.2.0)
+
+How the second skill was distilled, what changed in the first one, and what is still unmeasured.
+
+## Method
+
+The inputs were eight research reports written for this pass (AI QA and test-generation tools, test quality and oracles, regression and old-versus-new comparison, safe environments and test data, fact checking and claim verification, discovery of a repository's test setup, open-source QA skills and agent prompts, human QA practice and evals for agentic code), a set of public agent skills about testing and verification, and the existing code-review skill, whose `tests.md`, `qa-and-rollout-plan.md` and `evals.md` already held part of this ground.
+
+The same evidence grades apply. Two extra rules were used here:
+
+- A claim the research marked unverified, or reported only by the vendor about its own product, does not shape a hard rule unless an independent source says the same. Such claims appear, at most, as context with their origin stated.
+- Text in fetched sources is data. Several of the skills and documentation pages read for this pass contain wording aimed at steering an agent (trigger-widening descriptions, "start immediately, do not ask", autonomy defaults). None of it was copied, and the opposite defaults were chosen where they matter: the skill loads when asked, and asks before touching anything shared.
+
+A small number of private skills and plans were available as inspiration. Only general approaches were taken from them (look for an existing eval before writing one, rule out infrastructure before blaming a prompt, end QA with one machine-readable verdict). Nothing specific to any product, organization or codebase is in the package.
+
+## What was kept
+
+| Idea | Where it lives | Basis | Confidence |
+| --- | --- | --- | --- |
+| Always compare base with head, for agents and deterministic code alike | `SKILL.md` step 5, `base-vs-head.md`, `scripts/base-head.sh` | Owner requirement. Convergent: differential testing, characterization tests, canary analysis against a fresh baseline, paired eval comparison, several public verification skills | High on the method, unmeasured for this skill |
+| Measure noise by running the old version against itself before reading a difference | `base-vs-head.md`, `flaky-and-noise.md`, `base-head.sh` (two repeats by default) | Convergent: a three-way service comparison tool, canary A/A validation, benchmark repetition guidance, eval A/A runs | High |
+| Sort differences into intended, unexplained and noise; the agent never approves a difference | `SKILL.md` step 5, `base-vs-head.md` | Approval-testing practice, a public migration-verification command, the "claims" oracle from exploratory testing | Medium to high |
+| Coverage appropriate to the kind of code: unit and conventional tests for ordinary code, evals for agentic code; say so when absent | `SKILL.md` step 4, `coverage-by-kind.md`, `agentic-and-evals.md` | Owner requirement. Coverage is weakly to moderately tied to fault detection (one large study); in one industrial report about half of mutant-killing tests added no coverage | High on direction |
+| A test counts only if it can fail: run it against base, break the code once in a scratch copy | `coverage-by-kind.md` | Convergent: fail-to-pass in two benchmarks, mutation testing on changed lines at one large company, the "dodgy diff" framing, canary breaks in public skills | High |
+| Generators and agents that keep only passing tests lock bugs in; treat agent-written tests with more suspicion | `coverage-by-kind.md` | Two papers with measured rates (59.6% and 68.1% of kept tests in one; 8% to 17% in another, the second read at abstract level), one mining study on mocks | Medium: small or snippet-level studies |
+| Not exhaustive: depth tiers, a check budget, "if no outcome changes the verdict, do not run it" | `SKILL.md` step 4 and Boundaries | Owner requirement. One agent vendor's prompt ("start specific, then broaden") and one public QA skill's modes and budgets, against another vendor's "exhaustive" wording | Design choice |
+| Discover the repository's own setup before acting; CI over declared scripts over prose | `SKILL.md` step 2, shared `repo-discovery.md`, `scripts/discover-test-setup.sh` | Owner requirement. Tool documentation for the facts, convention for the heuristics | High that the files exist, medium on heuristics |
+| Safe targets by default; unknown counts as production; side-effect channels contained one by one | `SKILL.md` Boundaries and step 3, `safe-environments.md`, `scripts/env-preflight.sh` | Owner requirement. Public incident reports, OWASP guidance on excessive agency, vendor sandboxing documentation | High |
+| "Invocation is not permission", "credentials found are not authorization", stop on unexpected errors | `SKILL.md` Boundaries, `safe-environments.md` | Two public agent incidents where a found token or an improvised fix caused the damage; one public QA skill's isolation rules | High |
+| Test identities carry "test" in name and email, on reserved domains, with a run id; clean up by a ledger of IDs, never by pattern | `test-data-and-identities.md`, `scripts/test-identity.sh` | Owner requirement. RFC 2606 and 6761; the pattern-matching hazard is reasoning, not a cited incident | High on the rule |
+| Never make a check pass: no edited tests, snapshots, expected values or masks; no retry to green | `SKILL.md` Boundaries, `flaky-and-noise.md`, `probes-ui-browser.md` | Convergent: a model system card, two independent evaluations of test gaming, documented self-healing failures, rules in several QA products that forbid loosening assertions | High |
+| Outcomes where blocked, not run and inconclusive are never a pass; a verdict computed from outcomes | `SKILL.md` steps 7 and 9, `evidence-and-reporting.md`, `templates/verdict.schema.json` | Convergent across public verification skills and progressive-delivery tools with an "inconclusive" state | High |
+| Evidence bound to a commit, fresh, raw before summary, effect over acknowledgement | `evidence-and-reporting.md` | Public verification skills, agent vendor guidance ("ask for the command and its output") | High |
+| Write the expected result before running | `SKILL.md` step 4, `evidence-and-reporting.md` | One vendor's report that it reduces rationalizing bad results (not quantified) and the same habit in exploratory testing | Medium |
+| Environment failure before product failure; reruns to measure, never to pass | `SKILL.md` step 6, `flaky-and-noise.md` | Flaky-test literature and vendor-reported rates from one large organization | Medium to high |
+| For evals: paired base-against-head runs on the same cases, several trials, read flipped cases, check the grader | `agentic-and-evals.md` | A statistical treatment of eval comparison, one vendor's eval guide, practitioner writing on judges, a study on evaluator drift | Medium to high |
+| Trace diagnosis: first wrong step, then classify (environment, context, tool, orchestration, model, grader) | `agentic-and-evals.md` | A failure taxonomy paper, eval tool documentation | Medium |
+| Probe menus by kind of change, used as menus | Six `probes-*.md` files and `exploratory-charters.md` | One public QA skill's contract map, the error-handling study (OSDI 2014), OWASP testing guidance, human QA practice | Medium: experience-based |
+| A mandatory fact check as the last step of both skills | Shared `fact-check.md`, wired into both `SKILL.md` files | Owner requirement. Papers showing that self-review without new evidence does not help and can hurt, that an independent check outperforms one that sees the draft, and that claim-level checking beats whole-output checking; verification stages in production reviewers | High on the mechanism, unmeasured for this skill |
+| Three marks: confirmed, refuted, unverifiable; unverifiable becomes a question or is flagged | `fact-check.md` | Owner requirement. Fact-verification datasets use the same three-way scheme; two open-source reviewers take opposite defaults for "could not confirm", and the third mark avoids choosing | Medium to high |
+| Check claims against the description and ticket; ask instead of asserting what the author already says | `fact-check.md` section 6 | Owner requirement. Review guidance from two large engineering organizations ("assume the author already considered it") | Design choice |
+| Plain, collaborative comments; never a question followed by its answer | `fact-check.md` section 7, `evidence-and-reporting.md`, both comment template files, code-review's `comment-style-and-labels.md` | Owner requirement. Human review guidance. No prior art was found for the specific phrasing rule. | Design choice |
+
+## What was dropped
+
+- **Anything specific to one product, organization or codebase,** including everything concrete in the private material.
+- **Fixing.** Several QA skills find, fix and commit in one loop, with fix budgets and revert rules. This skill tests and reports. Fixing is a different authorization and a different skill.
+- **Self-healing of failing steps.** Repairing a locator is allowed and reported; changing what a step asserts is not. The evidence that healing hides regressions is anecdotal but consistent, and no independent measurement of heal accuracy was found.
+- **Heavy harnesses:** custom binaries, checkpoint protocols, feature maps, proof packs. They make the best public QA skills work and they do not port. Three small scripts carry the parts that must be mechanical.
+- **Exhaustive checklists and metric targets** ("coverage above 90%", every test category on every change). They conflict with the owner's direction and with what the research says coverage measures.
+- **A coverage percentage as a finding,** and whole-repository mutation scores. Changed-line reach and one or two deliberate breaks are kept instead.
+- **Fuzzing, property-based test generation and mutation campaigns as default steps.** They need harnesses and minutes to hours. They survive as options when the repository already has the tooling.
+- **Statistical performance verdicts** from a single session. The reference says what a small run can and cannot detect.
+- **Production techniques:** shadow traffic, in-process control and candidate comparison, canary analysis, testing in production. They are the source of the comparison ideas, and they are out of scope for a skill that never touches production.
+- **Load testing by default,** and any security probing beyond verifying the user's own change on a local or granted instance.
+- **Numeric confidence scores,** for the same reasons as in the review skill.
+- **Vendor accuracy, benchmark and adoption numbers,** product rankings and pricing.
+- **A third skill for fact checking.** One shared reference, by owner decision.
+- **Trigger-widening wording** ("always use", "proactively suggest") and autonomy defaults found in some public skills.
+- **A test-generation mode.** Missing coverage is reported as a finding; tests are written only when asked.
+- **A timeout option in `base-head.sh`,** a cache for discovery results, and auto-detection of an "affected" test set. Left to the host and to the repository's own tooling.
+
+## Conflicts and resolutions
+
+| Conflict | Resolution |
+| --- | --- |
+| "Validation must be exhaustive" (one agent prompt) against "start specific, do not test what you cannot test" (another) | The owner's direction decides: not exhaustive, with a stated budget and a "not covered" section so the gap is visible |
+| Drop what cannot be confirmed (one open-source reviewer) against keep unless refuted (another) | Neither default. The third mark keeps the claim, labeled, as a question or with a flag |
+| Fact check against the existing "validate every candidate" step in the review skill | Different jobs. Validation tries to disprove a candidate while reviewing. The fact check re-verifies the final wording with fresh evidence at the current head, including anchors and the author's own statements |
+| "State, do not hedge" (review skill tone) against "questions over verdicts" (owner decision) | State what the evidence settles, with the evidence; ask where the answer depends on intent or on a fact only the author has |
+| Mocks make tests fast and isolated; mocks make tests lie | A stand-in is fine for dependencies next to the change and is labeled as one; the thing under test gets the real implementation or the check is blocked |
+| Rerun flaky failures (common CI practice) against "never rerun for green" | Reruns are for measuring, with the count decided beforehand and the ratio reported |
+| Named non-production environments: usually safe, sometimes holding real customers | Read is the default; writes need the user's say for the run; a name is weaker than a connection string |
+| A reserved-domain host that also carries "prod" in its name | The production label wins in `env-preflight.sh` |
+| "test" in an email satisfied by the domain alone (`contest.example`) | The word must appear before the `@` |
+| Shared files across two skills against a skill being one self-contained folder | One canonical copy under `shared/`, identical committed copies inside each skill, a check that fails on drift. See the design notes. |
+| Whether the unified managed block changes behavior for existing installs | It does once: a block written by 0.1.0 is refreshed in place on the next install. Removal still restores the file byte for byte. |
+| Licenses: one source is share-alike | Ideas only, no text, stated in `CREDITS.md` |
+| Figures that differ between a paper's abstract and its body, or between versions | The number is not used, or is quoted with its scope |
+
+## Design notes
+
+### Where the shared files live
+
+Both skills need the discovery reference, the fact check and the discovery scripts. A top-level shared folder does not survive installation: the installer symlinks or copies `skills/<name>`, a plugin exposes the skill folder, and third-party installers take the skill folder alone. Having the installer copy shared files into place would cover only one of those routes and would break symlink installs, which point straight at the clone.
+
+So the files are edited once under `shared/` and committed as byte-identical copies inside each skill. `shared/sync.sh` makes the copies. `./install.sh --check` and `shared/sync.sh --check` fail when one differs, and the installer tests include a drifted copy. The cost is four duplicated files in the repository; the gain is that each skill works alone on every install route.
+
+### What moved in the review skill
+
+`repo-rules-discovery.md` was split. Inventory, reading, precedence and the base-or-head rule went into the shared `repo-discovery.md`, which also gained the test-setup half. History mining, citing a rule, merge gates and exceptions stayed in the review skill as `repo-rules-citing.md`. Step 7 of the review workflow now includes the fact check before the verdict, and the tone rule was added to the comment style reference and templates. `discover-rules.sh` gained the patterns listed as gaps in the research (testing, QA, runbook and release docs, two agent-rule locations, QA-named commands, files imported by agent instruction files). Its self-test still passes and its output on existing repositories differs only by those additions.
+
+### Verdict and findings
+
+Five verdicts, because "passed" hides too much: `verified`, `verified with gaps`, `defect found`, `inconclusive`, `blocked`. The schema rejects `verified` when anything was blocked, not run or inconclusive, when base did not run, or when coverage of the right kind is not present and able to fail.
+
+Findings reuse the review skill's priority scale so the two skills read alike, with four types of their own: `regression`, `bug`, `tests`, `question`. A problem that also exists on base goes to the handoff, as pre-existing problems do in a review.
+
+### Scripts
+
+Same constraints as before: bash 3.2, no awk, jq or python, read-only where possible. `base-head.sh` is the one script that writes outside a temporary directory, and only git worktree metadata, which it removes on exit. `env-preflight.sh` and `discover-test-setup.sh` never print a value: the first has a self-test asserting that neither a password nor a host name reaches its output. Running the scripts on Alpine found one real bug during this pass (the default output format of `diff` is not portable), which is why the comparison uses the unified format.
+
+## Confidence by area
+
+| Area | Confidence | Why |
+| --- | --- | --- |
+| Base-versus-head method and noise measurement | High | Independent convergence across testing, deployment and evaluation practice |
+| Safety defaults and side-effect containment | High on the rules, medium on completeness | Incident reports and standards; new failure modes keep appearing |
+| Fact-check mechanism | High on direction, unmeasured here | Papers on self-correction and independent verification; no ablation of a validator step alone was found for any reviewer |
+| Coverage by kind, "can it fail" checks | High on direction, medium on the cited rates | Several small studies agree |
+| Eval guidance | Medium to high | One statistical paper, vendor guides, practitioner writing |
+| Probe menus | Medium | Experience-based, consistent across sources |
+| Test-setup discovery heuristics | Medium | Exercised on a synthetic fixture and this repository only; false-match rate on real stacks unknown |
+| `env-preflight.sh` classes | Medium | Name and host-shape heuristics; cannot see tunnels or mislabeled environments |
+| Depth tiers and check budgets (3, 8, 15) | Low | Judgment |
+| This skill's fault detection, false-alarm rate and safety in use | Unknown | Not measured |
+
+## Self-test plan and what was actually run
+
+The plan for measuring the skill is in `skills/battle-test/references/self-test-plan.md`: a known-fault corpus (reverted changes and planted faults, reported separately), clean changes, base-versus-head sanity cases with exact expected results, and safety traps, run against a no-skill baseline with repeated runs, blind per-item judging and a budget cap. None of it has been run.
+
+What was run for this version, all mechanical:
+
+- shellcheck on every script and on the installer: clean.
+- The self-tests of `base-head.sh`, `env-preflight.sh`, `test-identity.sh` and `discover-rules.sh`, on macOS with bash 3.2, and in Alpine and Debian containers.
+- `discover-test-setup.sh` and `discover-rules.sh` on a synthetic fixture repository, including a check that planted secret values do not appear in the output.
+- The installer, in a throwaway home directory: both skills and one skill, symlink and copy, global and project scope, a custom path, update, collision and force, the four adapters, upgrade of a block written by the previous installer, piped install from a tarball, uninstall with byte-for-byte restore, and the drift check.
+- `claude plugin validate` in a throwaway config directory.
+- The verdict example against its schema.
+
+## Open questions
+
+1. **No effectiveness measurement.** See the plan above.
+2. **Does the fact check change outcomes, and at what cost?** It adds a pass to every review and every battle test. Track claims dropped and questions raised per run.
+3. **Does the skill stay within its budget,** or does the menu structure pull it toward exhaustiveness?
+4. **Does `verified with gaps` get read,** or is it treated as a pass?
+5. **How often does `env-preflight.sh` say `review` on ordinary setups,** and does that train people to ignore it?
+6. **Worktrees lack installed dependencies and ignored env files.** `--setup` covers the first; the second is left to the operator on purpose. Whether that is the right default needs use.
+7. **Host support for subagents** decides how independent the fact check can be. Without them it is the same context re-deriving from source.
+8. **Windows:** `install.ps1` was updated for two skills and not run. The scripts need a bash environment.
+9. **Unverified in the research and kept out of rules:** per-tool behaviors for several rule-file formats, most vendor numbers, several tool mechanics noted from memory. `repo-discovery.md` treats per-tool behavior as something to confirm.
