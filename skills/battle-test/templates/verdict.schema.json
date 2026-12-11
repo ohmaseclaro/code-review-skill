@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Battle test verdict",
+  "description": "One line at the end of a battle-test report, built from the same outcome table the report shows. No secrets, no personal data, no logs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "verdict", "head_sha", "environment", "depth", "checks", "coverage", "findings", "fact_check", "not_covered", "cleanup"],
+  "properties": {
+    "schema": { "const": "battle-test-verdict/1" },
+    "verdict": {
+      "enum": ["verified", "verified_with_gaps", "defect_found", "inconclusive", "blocked"]
+    },
+    "base_sha": {
+      "description": "Null when base could not run or the target has no base. The verdict then cannot be verified.",
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{7,64}$"
+    },
+    "head_sha": {
+      "description": "The commit tested, or \"worktree\" suffixed to it when uncommitted changes were included.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,64}(\\+worktree)?$"
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class"],
+      "properties": {
+        "class": { "enum": ["local", "non_production", "none"] },
+        "note": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "depth": { "enum": ["smoke", "standard", "deep"] },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["planned", "pass", "fail", "blocked", "not_run", "inconclusive"],
+      "properties": {
+        "planned": { "type": "integer", "minimum": 0 },
+        "pass": { "type": "integer", "minimum": 0 },
+        "fail": { "type": "integer", "minimum": 0 },
+        "blocked": { "type": "integer", "minimum": 0 },
+        "not_run": { "type": "integer", "minimum": 0 },
+        "inconclusive": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "status"],
+      "properties": {
+        "kind": { "enum": ["deterministic", "agentic", "ui", "data", "config_infra", "performance", "mixed"] },
+        "status": { "enum": ["present_can_fail", "present_weak", "absent", "not_checked", "not_applicable"] }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["priority", "type", "title", "evidence"],
+        "properties": {
+          "priority": { "enum": ["P0", "P1", "P2"] },
+          "type": { "enum": ["regression", "bug", "tests", "question"] },
+          "title": { "type": "string", "maxLength": 120 },
+          "evidence": { "enum": ["executed", "read", "not_verified"] }
+        }
+      }
+    },
+    "fact_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claims", "confirmed", "refuted_dropped", "unverifiable"],
+      "properties": {
+        "claims": { "type": "integer", "minimum": 0 },
+        "confirmed": { "type": "integer", "minimum": 0 },
+        "refuted_dropped": { "type": "integer", "minimum": 0 },
+        "unverifiable": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "not_covered": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 160 }
+    },
+    "cleanup": { "enum": ["complete", "leftovers", "nothing_created"] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "verdict": { "const": "verified" } } },
+      "then": {
+        "properties": {
+          "base_sha": { "type": "string" },
+          "checks": {
+            "properties": {
+              "fail": { "const": 0 },
+              "blocked": { "const": 0 },
+              "not_run": { "const": 0 },
+              "inconclusive": { "const": 0 }
+            }
+          },
+          "coverage": { "properties": { "status": { "enum": ["present_can_fail", "not_applicable"] } } }
+        },
+        "required": ["base_sha"]
+      }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "defect_found" } } },
+      "then": { "properties": { "checks": { "properties": { "fail": { "minimum": 1 } } } } }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "verified_with_gaps" } } },
+      "then": { "properties": { "checks": { "properties": { "fail": { "const": 0 } } } } }
+    }
+  ]
+}
