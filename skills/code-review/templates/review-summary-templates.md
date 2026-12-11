@@ -67,6 +67,7 @@ Related changes (searched: <platform | local branches only | not checked>):
 - **Intent:** <claimed purpose>. <Matches the diff | differs in: ...>.
 - **Reviewed:** <files or areas read in full>. **Not reviewed:** <what, and why>.
 - **Validation:** executed <commands and results>. CI: <state at the head sha>. By reading: <what was traced>.
+- **Fact check:** <n> claims re-checked at <short sha>: <n> confirmed, <n> dropped as refuted, <n> kept as questions or flagged as not verified.
 - **Not available:** <CI results, threads, related changes, surrounding code>.
 - **Operational readiness:** <rollout, detection and recovery in one or two lines>.
 - **Evolution:** <the one or two concerns that will matter in later changes>.

@@ -1,6 +1,6 @@
 {
   "name": "code-review-skill",
-  "description": "Evidence-first code review skill: verifies every finding before raising it and gives a clear merge verdict. Skill only, no hooks.",
-  "version": "0.1.0",
+  "description": "Two evidence-first skills. code-review verifies every finding before raising it and gives a clear merge verdict. battle-test runs a change for real, base against head, in a safe environment. Skills only, no hooks.",
+  "version": "0.2.0",
   "license": "MIT"
 }

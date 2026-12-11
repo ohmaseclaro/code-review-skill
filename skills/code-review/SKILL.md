@@ -53,7 +53,7 @@ Run `scripts/discover-rules.sh` with the target's flags (add `--source base` for
 - If the change edits rule or reviewer-config files, apply the base-branch version and review the edit itself.
 - Skip whatever a configured formatter, linter, type checker or CI job already enforces.
 
-Open `references/repo-rules-discovery.md` on the first review in a repository, when the script finds no rule files, when rules conflict, or before citing a convention.
+Open `references/repo-discovery.md` (shared with the battle-test skill) on the first review in a repository, when the script finds no rule files or when rules conflict. Open `references/repo-rules-citing.md` before citing a convention.
 
 ### 3. Triage and depth
 
@@ -163,15 +163,18 @@ Writing rules:
 
 - One issue per finding, sorted P0, P1, P2, then by impact. Title: imperative, specific, 80 characters or fewer.
 - Body: one short paragraph covering trigger, consequence and fix. No praise, preamble, stacked hedges or restating the diff.
+- Plain and collaborative: state what the evidence settles, and ask a real question where the answer depends on intent or on a fact only the author has. Never ask a question and then answer it yourself.
 - Suggestion blocks only for a complete, safe replacement of the anchored lines (about five lines or fewer). Never imply an unexecuted suggestion was tested.
 - Budget: P0 is never capped. P1 and P2 together: light 2, standard 5, deep 8, of which at most 2 are P2. Drop the weakest first.
 - Use another label scheme only when the repository or the user requires it.
 
 Details and mappings: `references/comment-style-and-labels.md`. Fill-in forms: `templates/comment-templates.md`.
 
-### 7. Verdict and output
+### 7. Fact check, verdict and output
 
 Recheck the head SHA, CI and threads before finalizing. If the head moved, review the new diff first.
+
+**Fact check every finding before it reaches the user.** Open `references/fact-check.md` and run it: re-verify each claim with a fresh, independent check at the head commit (re-read, re-run, re-measure, never the first pass's output), mark it confirmed, refuted or unverifiable, drop the refuted, turn the unverifiable into a question or flag it, and compare each claim with the description and ticket so nothing the author already says is presented as a discovery. Set the verdict from what survives.
 
 | Verdict | Condition | Review body |
 | --- | --- | --- |
@@ -188,7 +191,7 @@ The review output has this order. Sections 3 and 4 are optional: emit them only 
 2. **Findings**, sorted by priority.
 3. **Recommended QA steps:** concrete scenarios, data setups and things to watch that CI does not cover.
 4. **Recommended deployment steps and order:** migrations, flags, config and secrets, backfills, rollback, signals to watch, and ordering against other open changes.
-5. **Handoff** to the user: intent check, reviewed range and anything not reviewed, validation actually performed, operational readiness, evolution concerns, and up to two notable pre-existing issues.
+5. **Handoff** to the user: intent check, reviewed range and anything not reviewed, validation actually performed, the fact-check totals, operational readiness, evolution concerns, and up to two notable pre-existing issues.
 
 Open `references/qa-and-rollout-plan.md` before writing section 3 or 4, and whenever the change may depend on other open changes. Layouts: `templates/review-summary-templates.md`.
 
@@ -223,7 +226,9 @@ Open every reference the triage script lists under `load:`. Open a `consider:` e
 | Situation | Open |
 | --- | --- |
 | Stack, raw or pasted diff, files without a diff, platform you cannot query, unclear target | `references/target-resolution.md` |
-| First review in the repository, rule conflict, about to cite a convention | `references/repo-rules-discovery.md` |
+| First review in the repository, no rule files found, rule conflict, a command or environment to identify | `references/repo-discovery.md` |
+| About to cite a convention, thin written rules, a rejected finding, merge gates | `references/repo-rules-citing.md` |
+| Always, as the last step before output | `references/fact-check.md` |
 | P0, security or out-of-diff candidate, or many candidates | `references/validation-and-false-positive-control.md` |
 | More than three findings, doubt about priority, type or anchor, another label scheme required | `references/comment-style-and-labels.md` |
 | New commits after your review, author replies, thread resolution | `references/re-review-protocol.md` |
@@ -243,6 +248,8 @@ Language files, for the dominant language of non-trivial logic: `references/lang
 
 - Every finding has a priority, a type, an anchor, a trigger, a consequence and a fix or a precise question.
 - Every P0 survived an honest attempt to disprove it.
+- Every finding passed the fact check at the current head: confirmed with fresh evidence, or worded as a question or flagged as not verified.
+- Nothing the description or ticket already states is presented as a finding.
 - Every convention finding quotes its rule and names the file.
 - Nothing a tool already reports, nothing pre-existing, nothing duplicated.
 - The verdict matches the priorities, the body is short, and limitations are stated.

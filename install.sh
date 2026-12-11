@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh: install the code-review agent skill into AI coding agent hosts.
+# install.sh: install the code-review and battle-test agent skills into AI coding agent hosts.
 # Bash 3.2+, macOS and Linux, coreutils only. See INSTALL.md for the host table.
 #
 # From a clone:   ./install.sh [flags]
@@ -19,7 +19,7 @@ set -eu
 
 REPO_URL="${REPO_URL:-https://github.com/ohmaseclaro/code-review-skill}"
 REF="${REF:-main}"
-SKILL_NAME="code-review"
+SKILLS_ALL="code-review battle-test"
 MARKER_FILE=".code-review-skill.installed"
 BEGIN_TAG="<!-- BEGIN code-review-skill"
 END_TAG="<!-- END code-review-skill -->"
@@ -29,13 +29,14 @@ HOST=""
 SCOPE="global"
 MODE=""
 ACTION="install"
+SKILL_SEL=""
 DRY=0
 YES=0
 FORCE=0
 UPDATE=0
 CUSTOM_PATH=""
 TMPDIR_DL=""
-SRC=""
+PKG_ROOT=""
 PIPED=0
 
 die() { printf 'install.sh: %s\n' "$2" >&2; exit "$1"; }
@@ -45,10 +46,11 @@ usage() {
   cat <<'EOF'
 Usage: install.sh [flags]
 
+  --skill LIST       comma list of skills, or "all" (default): code-review, battle-test
   --host LIST        comma list of hosts, or "all" (claude, cline, agents), or "detected" (default)
   --scope S          global (default) or project (the current git repo, else the current directory)
   --mode M           symlink (default from a clone) or copy (default when piped)
-  --path DIR         also install into DIR/code-review, for any Agent Skills compatible folder
+  --path DIR         also install into DIR/<skill>, for any Agent Skills compatible folder
   --update           replace an outdated copy that this installer made
   --uninstall        remove what this installer made, nothing else
   --list             show install state for every target, both scopes
@@ -71,6 +73,7 @@ EOF
 # ---- args ----------------------------------------------------------------
 while [ $# -gt 0 ]; do
   case "$1" in
+    --skill) [ $# -ge 2 ] || die 2 "--skill needs a value"; SKILL_SEL="$2"; shift 2 ;;
     --host) [ $# -ge 2 ] || die 2 "--host needs a value"; HOST="$2"; shift 2 ;;
     --scope) [ $# -ge 2 ] || die 2 "--scope needs a value"; SCOPE="$2"; shift 2 ;;
     --mode) [ $# -ge 2 ] || die 2 "--mode needs a value"; MODE="$2"; shift 2 ;;
@@ -89,6 +92,19 @@ done
 
 case "$SCOPE" in global|project) ;; *) die 2 "--scope must be global or project" ;; esac
 case "$MODE" in ""|symlink|copy) ;; *) die 2 "--mode must be symlink or copy" ;; esac
+
+SKILLS=""
+case "$SKILL_SEL" in
+  ""|all) SKILLS="$SKILLS_ALL" ;;
+  *)
+    for s in $(printf '%s' "$SKILL_SEL" | tr ',' ' '); do
+      case " $SKILLS_ALL " in *" $s "*) ;; *) die 2 "unknown skill: $s (known: $SKILLS_ALL)" ;; esac
+      case " $SKILLS " in *" $s "*) ;; *) SKILLS="$SKILLS $s" ;; esac
+    done
+    SKILLS="${SKILLS# }"
+    [ -n "$SKILLS" ] || die 2 "--skill needs at least one skill" ;;
+esac
+FIRST_SKILL="${SKILLS%% *}"
 
 if [ "$(id -u)" = "0" ] && [ "$FORCE" -ne 1 ]; then
   die 5 "refusing to run as root; run as your own user, or pass --force"
@@ -136,18 +152,22 @@ fetch_source() {
   tar -xzf "$tarball" -C "$TMPDIR_DL/x" || die 6 "extract failed"
   found=""
   for d in "$TMPDIR_DL"/x/*; do
-    [ -f "$d/skills/$SKILL_NAME/SKILL.md" ] && { found="$d"; break; }
+    [ -f "$d/skills/$FIRST_SKILL/SKILL.md" ] && { found="$d"; break; }
   done
-  [ -n "$found" ] || die 6 "archive does not contain skills/$SKILL_NAME/SKILL.md"
+  [ -n "$found" ] || die 6 "archive does not contain skills/$FIRST_SKILL/SKILL.md"
   PKG_ROOT="$(cd "$found" && pwd -P)"
 }
 
-need_source=0
-case "$ACTION" in install|check) need_source=1 ;; esac
-if [ "$need_source" -eq 1 ] && [ "$PIPED" -eq 1 ]; then fetch_source; fi
-if [ "$need_source" -eq 1 ]; then
-  SRC="$PKG_ROOT/skills/$SKILL_NAME"
-  [ -f "$SRC/SKILL.md" ] || die 1 "cannot find $SRC/SKILL.md"
+HAVE_SRC=0
+case "$ACTION" in install|check) HAVE_SRC=1 ;; esac
+if [ "$HAVE_SRC" -eq 1 ] && [ "$PIPED" -eq 1 ]; then fetch_source; fi
+
+skill_src() { printf '%s/skills/%s' "$PKG_ROOT" "$1"; }
+
+if [ "$HAVE_SRC" -eq 1 ]; then
+  for s in $SKILLS; do
+    [ -f "$(skill_src "$s")/SKILL.md" ] || die 1 "cannot find $(skill_src "$s")/SKILL.md"
+  done
 fi
 
 # Mode default: symlink from a clone, copy when piped (the temp checkout is deleted).
@@ -168,30 +188,44 @@ json_ok() {
 run_check() {
   bad=0
   fail() { say "FAIL: $*"; bad=1; }
-  sk="$SRC/SKILL.md"
-  head -n1 "$sk" | grep -q '^---$' || fail "SKILL.md has no frontmatter"
-  fm="$(sed -n '2,/^---$/p' "$sk")"
-  fname="$(printf '%s\n' "$fm" | sed -n 's/^name:[[:space:]]*//p' | head -n1)"
-  [ "$fname" = "$SKILL_NAME" ] || fail "frontmatter name '$fname' is not '$SKILL_NAME'"
-  [ "$(basename "$SRC")" = "$fname" ] || fail "directory name '$(basename "$SRC")' does not match frontmatter name"
-  printf '%s\n' "$fm" | grep -q '^description:' || fail "frontmatter has no description"
-  refs="$(grep -o 'references/[A-Za-z0-9_.-]*\.md' "$sk" | sort -u)"
-  n=0
-  for r in $refs; do
-    n=$((n + 1))
-    [ -f "$SRC/$r" ] || fail "SKILL.md names $r but the file is missing"
+  for name in $SKILLS; do
+    src="$(skill_src "$name")"
+    sk="$src/SKILL.md"
+    head -n1 "$sk" | grep -q '^---$' || fail "$name: SKILL.md has no frontmatter"
+    fm="$(sed -n '2,/^---$/p' "$sk")"
+    fname="$(printf '%s\n' "$fm" | sed -n 's/^name:[[:space:]]*//p' | head -n1)"
+    [ "$fname" = "$name" ] || fail "$name: frontmatter name '$fname' is not '$name'"
+    printf '%s\n' "$fm" | grep -q '^description:' || fail "$name: frontmatter has no description"
+    named="$(grep -oE '(references|scripts|templates)/[A-Za-z0-9_.-]+\.(md|sh|json)' "$sk" | sort -u)"
+    n=0
+    for r in $named; do
+      n=$((n + 1))
+      [ -f "$src/$r" ] || fail "$name: SKILL.md names $r but the file is missing"
+    done
+    say "$name: files named in SKILL.md: $n"
+    for f in "$src"/references/*.md; do
+      b="references/$(basename "$f")"
+      printf '%s\n' "$named" | grep -qx "$b" || say "note: $name: $b is not named in SKILL.md"
+    done
+    for s in "$src"/scripts/*.sh; do
+      [ -f "$s" ] || continue
+      [ -x "$s" ] || fail "$name: $(basename "$s") is not executable"
+      bash -n "$s" || fail "$name: $(basename "$s") has a syntax error"
+    done
+    for j in "$src"/templates/*.json; do
+      [ -f "$j" ] || continue
+      json_ok "$j" || fail "invalid JSON: ${j#"$PKG_ROOT"/}"
+    done
+    # A skill is installed as one folder, so each shared file must be an identical copy inside it.
+    for kind in references scripts; do
+      for f in "$PKG_ROOT/shared/$kind"/*; do
+        [ -f "$f" ] || continue
+        cmp -s "$f" "$src/$kind/$(basename "$f")" \
+          || fail "$name: $kind/$(basename "$f") differs from shared/$kind (run shared/sync.sh)"
+      done
+    done
   done
-  say "references named in SKILL.md: $n"
-  for f in "$SRC"/references/*.md; do
-    b="references/$(basename "$f")"
-    printf '%s\n' "$refs" | grep -qx "$b" || say "note: $b is not named in SKILL.md"
-  done
-  for s in "$SRC"/scripts/*.sh; do
-    [ -f "$s" ] || continue
-    [ -x "$s" ] || fail "$(basename "$s") is not executable"
-    bash -n "$s" || fail "$(basename "$s") has a syntax error"
-  done
-  for j in "$SRC"/templates/*.json "$PKG_ROOT/.claude-plugin/plugin.json" "$PKG_ROOT/.claude-plugin/marketplace.json"; do
+  for j in "$PKG_ROOT/.claude-plugin/plugin.json" "$PKG_ROOT/.claude-plugin/marketplace.json"; do
     [ -f "$j" ] || continue
     json_ok "$j" || fail "invalid JSON: ${j#"$PKG_ROOT"/}"
   done
@@ -303,25 +337,34 @@ same_tree() {
   [ -z "$rest" ]
 }
 
+# A file only this package's copy of the skill has: tells our symlink target from a foreign one.
+sentinel() {
+  case "$1" in
+    code-review) printf 'scripts/diff-triage.sh' ;;
+    battle-test) printf 'scripts/base-head.sh' ;;
+  esac
+}
+
 # ---- helpers: state of one skill destination ------------------------------------
 # state: absent | ours-ok | ours-old | foreign
-skill_state() { # dest
-  local d="$1" t
+skill_state() { # dest skill
+  local d="$1" name="$2" t src=""
+  [ "$HAVE_SRC" -eq 0 ] || src="$(skill_src "$name")"
   if [ ! -e "$d" ] && [ ! -L "$d" ]; then printf 'absent'; return; fi
   if [ -L "$d" ]; then
     t="$(readlink "$d")"
     case "$t" in
-      */skills/$SKILL_NAME) ;;
+      */skills/"$name") ;;
       *) printf 'foreign'; return ;;
     esac
-    if [ -e "$d" ] && [ ! -f "$d/scripts/diff-triage.sh" ]; then printf 'foreign'; return; fi
-    if [ "$MODE" = "symlink" ] && [ -n "$SRC" ] && [ "$t" = "$SRC" ]; then printf 'ours-ok'; else printf 'ours-old'; fi
+    if [ -e "$d" ] && [ ! -f "$d/$(sentinel "$name")" ]; then printf 'foreign'; return; fi
+    if [ "$MODE" = "symlink" ] && [ -n "$src" ] && [ "$t" = "$src" ]; then printf 'ours-ok'; else printf 'ours-old'; fi
     return
   fi
   if [ -d "$d" ] && [ -f "$d/$MARKER_FILE" ]; then
-    if [ "$MODE" = "copy" ] && [ -n "$SRC" ] && same_tree "$SRC" "$d"; then
+    if [ "$MODE" = "copy" ] && [ -n "$src" ] && same_tree "$src" "$d"; then
       printf 'ours-ok'
-    elif [ -z "$SRC" ]; then printf 'ours-ok'
+    elif [ -z "$src" ]; then printf 'ours-ok'
     else printf 'ours-old'; fi
     return
   fi
@@ -329,17 +372,55 @@ skill_state() { # dest
 }
 
 # ---- helpers: managed block in a shared text file -----------------------------------
-block_body() { # relpath of SKILL.md from project root
-  cat <<EOF
-## Code review (adapter)
+skill_rel() { printf '.agents/skills/%s/SKILL.md' "$1"; }
 
-This block only points at an installed skill. For any request to review code, a diff,
-a pull request or a branch, read and follow \`$1\` before answering. Open files under
-its \`references/\` folder only when SKILL.md says to.
+skill_when() {
+  case "$1" in
+    code-review) printf 'Code review (a request to review code, a diff, a pull request or a branch)' ;;
+    battle-test) printf 'Battle test (a request to battle test, QA or verify a change by running it, or to compare it before and after)' ;;
+  esac
+}
+
+block_body() { # skills...
+  cat <<'EOF'
+## Agent skills (adapter)
+
+This block only points at installed skills. Read and follow the matching file before answering,
+and open files under its `references/` folder only when that SKILL.md says to.
+
 EOF
+  # shellcheck disable=SC2016  # literal backticks for markdown
+  for s in "$@"; do printf -- '- %s: `%s`\n' "$(skill_when "$s")" "$(skill_rel "$s")"; done
 }
 
 has_block() { grep -q "^$BEGIN_TAG" "$1" 2>/dev/null; }
+
+# Skills an existing block points at, in package order.
+block_skills() { # file
+  local s out="" body
+  body="$(sed -n "/^$BEGIN_TAG/,/^$END_TAG/p" "$1" 2>/dev/null)"
+  for s in $SKILLS_ALL; do
+    case "$body" in *".agents/skills/$s/SKILL.md"*) out="$out $s" ;; esac
+  done
+  printf '%s' "${out# }"
+}
+
+# Skills the block should point at after this run: on install the ones already there plus the
+# selected ones, on uninstall the ones already there minus the selected ones.
+block_target() { # file
+  local existing="" s out="" sel ex
+  if [ -f "$1" ] && has_block "$1"; then existing="$(block_skills "$1")"; fi
+  for s in $SKILLS_ALL; do
+    sel=0; ex=0
+    case " $SKILLS " in *" $s "*) sel=1 ;; esac
+    case " $existing " in *" $s "*) ex=1 ;; esac
+    if [ "$ACTION" = "uninstall" ]; then
+      if [ "$ex" -eq 1 ] && [ "$sel" -eq 0 ]; then out="$out $s"; fi
+    elif [ "$ex" -eq 1 ] || [ "$sel" -eq 1 ]; then out="$out $s"
+    fi
+  done
+  printf '%s' "${out# }"
+}
 
 file_flag() { # file -> "", nonl, empty, created
   local f="$1"
@@ -368,8 +449,8 @@ strip_block() { # file out
   printf '%s' "$flag"
 }
 
-make_with_block() { # file rel out [flag] -> writes new content to out
-  local f="$1" rel="$2" out="$3" flag
+make_with_block() { # file skills out [flag] -> writes new content to out
+  local f="$1" skills="$2" out="$3" flag
   if [ $# -ge 4 ]; then flag="$4"; else flag="$(file_flag "$f")"; fi
   : > "$out"
   [ -e "$f" ] && cat "$f" >> "$out"
@@ -380,7 +461,8 @@ make_with_block() { # file rel out [flag] -> writes new content to out
   {
     if [ -n "$flag" ]; then printf '%s %s (managed by install.sh, do not edit) -->\n' "$BEGIN_TAG" "$flag"
     else printf '%s (managed by install.sh, do not edit) -->\n' "$BEGIN_TAG"; fi
-    block_body "$rel"
+    # shellcheck disable=SC2086  # one argument per skill
+    block_body $skills
     printf '%s\n' "$END_TAG"
   } >> "$out"
 }
@@ -389,20 +471,23 @@ adapter_file() { # adapter -> path relative to project root
   case "$1" in
     agents-md) printf 'AGENTS.md' ;;
     copilot-instructions) printf '.github/copilot-instructions.md' ;;
-    cursor-rule) printf '.cursor/rules/code-review.mdc' ;;
     aider) printf 'CONVENTIONS.md' ;;
   esac
 }
-SKILL_REL=".agents/skills/$SKILL_NAME/SKILL.md"
 
-cursor_rule_text() {
+cursor_rule_text() { # skill
+  local desc
+  case "$1" in
+    code-review) desc='Code review. Use when asked to review code, a diff, a pull request or a branch.' ;;
+    battle-test) desc='Battle test. Use when asked to battle test, QA or verify a change by running it, or to compare it before and after.' ;;
+  esac
   cat <<EOF
 ---
-description: Code review. Use when asked to review code, a diff, a pull request or a branch.
+description: $desc
 alwaysApply: false
 ---
 <!-- managed by code-review-skill install.sh (adapter, safe to delete) -->
-This rule only points at an installed skill. Read and follow \`$SKILL_REL\` before reviewing,
+This rule only points at an installed skill. Read and follow \`$(skill_rel "$1")\` before answering,
 and open files under its \`references/\` folder only when SKILL.md says to.
 EOF
 }
@@ -413,9 +498,9 @@ COLLISIONS=0
 plan() { PLAN="$PLAN$1$TAB$2$TAB$3$TAB$4
 "; }
 
-plan_skill_dest() { # label base
-  local label="$1" d="$2/$SKILL_NAME" st
-  st="$(skill_state "$d")"
+plan_skill_dest() { # label base skill
+  local label="$1" d="$2/$3" st
+  st="$(skill_state "$d" "$3")"
   if [ "$ACTION" = "uninstall" ]; then
     case "$st" in
       absent) plan skip "$label" "$d" "not installed" ;;
@@ -436,31 +521,40 @@ plan_skill_dest() { # label base
   esac
 }
 
+plan_cursor_rule() { # skill
+  local f="$PROJ/.cursor/rules/$1.mdc"
+  if [ "$ACTION" = "uninstall" ]; then
+    if [ -f "$f" ] && grep -q 'managed by code-review-skill install.sh' "$f"; then plan remove "adapter:cursor-rule" "$f" ""
+    elif [ -e "$f" ]; then plan skip "adapter:cursor-rule" "$f" "not created by this installer, left alone"
+    else plan skip "adapter:cursor-rule" "$f" "not installed"; fi
+  elif [ ! -e "$f" ]; then plan file-create "adapter:cursor-rule" "$f" ""
+  elif grep -q 'managed by code-review-skill install.sh' "$f"; then
+    if [ "$(cursor_rule_text "$1")" = "$(cat "$f")" ]; then plan ok "adapter:cursor-rule" "$f" "already installed"
+    else plan file-replace "adapter:cursor-rule" "$f" "update"; fi
+  elif [ "$FORCE" -eq 1 ]; then plan file-force "adapter:cursor-rule" "$f" "existing file is backed up first"
+  else plan collision "adapter:cursor-rule" "$f" "a different file exists; use --force to back it up"; COLLISIONS=1; fi
+}
+
 plan_adapter() { # name
-  local a="$1" rel f tmp1 tmp2 oflag
-  rel="$(adapter_file "$a")"; f="$PROJ/$rel"
+  local a="$1" rel f tmp1 tmp2 oflag target s
   if [ "$a" = "cursor-rule" ]; then
-    if [ "$ACTION" = "uninstall" ]; then
-      if [ -f "$f" ] && grep -q 'managed by code-review-skill install.sh' "$f"; then plan remove "adapter:$a" "$f" ""
-      elif [ -e "$f" ]; then plan skip "adapter:$a" "$f" "not created by this installer, left alone"
-      else plan skip "adapter:$a" "$f" "not installed"; fi
-    elif [ ! -e "$f" ]; then plan file-create "adapter:$a" "$f" ""
-    elif grep -q 'managed by code-review-skill install.sh' "$f"; then
-      if [ "$(cursor_rule_text)" = "$(cat "$f")" ]; then plan ok "adapter:$a" "$f" "already installed"
-      else plan file-replace "adapter:$a" "$f" "update"; fi
-    elif [ "$FORCE" -eq 1 ]; then plan file-force "adapter:$a" "$f" "existing file is backed up first"
-    else plan collision "adapter:$a" "$f" "a different file exists; use --force to back it up"; COLLISIONS=1; fi
+    for s in $SKILLS; do plan_cursor_rule "$s"; done
     return
   fi
+  rel="$(adapter_file "$a")"; f="$PROJ/$rel"
+  target="$(block_target "$f")"
   if [ "$ACTION" = "uninstall" ]; then
-    if [ -f "$f" ] && has_block "$f"; then plan block-remove "adapter:$a" "$f" "only the marked block"
+    if [ -f "$f" ] && has_block "$f"; then
+      if [ -z "$target" ]; then plan block-remove "adapter:$a" "$f" "only the marked block"
+      elif [ "$target" = "$(block_skills "$f")" ]; then plan skip "adapter:$a" "$f" "block does not point at the selected skills"
+      else plan block-replace "adapter:$a" "$f" "keep the pointer to: $target"; fi
     else plan skip "adapter:$a" "$f" "no managed block"; fi
     return
   fi
   if [ -f "$f" ] && has_block "$f"; then
     tmp1="$(mktemp "${TMPDIR:-/tmp}/crs.XXXXXX")"; tmp2="$(mktemp "${TMPDIR:-/tmp}/crs.XXXXXX")"
     oflag="$(strip_block "$f" "$tmp1")" || oflag="?"
-    if make_with_block "$tmp1" "$SKILL_REL" "$tmp2" "$oflag" && cmp -s "$tmp2" "$f"; then
+    if make_with_block "$tmp1" "$target" "$tmp2" "$oflag" && cmp -s "$tmp2" "$f"; then
       plan ok "adapter:$a" "$f" "block already present"
     else plan block-replace "adapter:$a" "$f" "refresh the marked block"; fi
     rm -f "$tmp1" "$tmp2"
@@ -472,7 +566,7 @@ plan_adapter() { # name
 for k in $KEYS; do
   case "$k" in
     adapter:*) plan_adapter "${k#adapter:}" ;;
-    *) plan_skill_dest "$k ($SCOPE)" "$(skill_base "$k")" ;;
+    *) for s in $SKILLS; do plan_skill_dest "$k ($SCOPE)" "$(skill_base "$k")" "$s"; done ;;
   esac
 done
 if [ -n "$CUSTOM_PATH" ]; then
@@ -481,7 +575,7 @@ if [ -n "$CUSTOM_PATH" ]; then
     *) cp_abs="$(pwd -P)/$CUSTOM_PATH" ;;
   esac
   [ ! -e "$cp_abs" ] || [ -d "$cp_abs" ] || die 1 "--path is not a directory: $CUSTOM_PATH"
-  plan_skill_dest "path" "$cp_abs"
+  for s in $SKILLS; do plan_skill_dest "path" "$cp_abs" "$s"; done
 fi
 
 # ---- --list --------------------------------------------------------------------------------
@@ -492,20 +586,22 @@ if [ "$ACTION" = "list" ]; then
       if command -v git >/dev/null 2>&1 && ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"; then BASE_ROOT="$ROOT"; else BASE_ROOT="$(pwd -P)"; fi
     else BASE_ROOT="$HOME"; fi
     for k in claude cline agents; do
-      d="$(skill_base "$k")/$SKILL_NAME"
-      st="$(skill_state "$d")"
-      case "$st" in
-        absent) desc="not installed" ;; ours-ok|ours-old) desc="installed by this installer" ;;
-        foreign) desc="a different item is present" ;;
-      esac
-      printf '%-8s %-8s %s  [%s]\n' "$sc" "$k" "$d" "$desc"
+      for s in $SKILLS; do
+        d="$(skill_base "$k")/$s"
+        st="$(skill_state "$d" "$s")"
+        case "$st" in
+          absent) desc="not installed" ;; ours-ok|ours-old) desc="installed by this installer" ;;
+          foreign) desc="a different item is present" ;;
+        esac
+        printf '%-8s %-8s %s  [%s]\n' "$sc" "$k" "$d" "$desc"
+      done
     done
   done
   exit 0
 fi
 
 # ---- print plan --------------------------------------------------------------------------------
-say "Plan ($ACTION, scope=$SCOPE, mode=$MODE):"
+say "Plan ($ACTION, scope=$SCOPE, mode=$MODE, skills=$(printf '%s' "$SKILLS" | tr ' ' ',')):"
 printf '%s' "$PLAN" | while IFS="$TAB" read -r a kind path note; do
   [ -n "$a" ] || continue
   if [ -n "$note" ]; then printf '  %-15s %s  %s  (%s)\n' "$a" "$kind" "$path" "$note"
@@ -545,15 +641,16 @@ backup() { # path
   say "  backed up $1 -> $BACKUP_DIR/$n"
 }
 
-put_skill() { # dest
-  local d="$1" t
+put_skill() { # dest (its last path segment is the skill name)
+  local d="$1" t src
+  src="$(skill_src "$(basename "$d")")"
   mkdir -p "$(dirname "$d")"
   if [ "$MODE" = "symlink" ]; then
-    ln -s "$SRC" "$d"
+    ln -s "$src" "$d"
   else
     t="$d.tmp.$$"
     rm -rf "$t"
-    cp -R "$SRC" "$t"
+    cp -R "$src" "$t"
     printf 'managed by code-review-skill install.sh\n' > "$t/$MARKER_FILE"
     mv "$t" "$d"
   fi
@@ -583,16 +680,20 @@ while IFS="$TAB" read -r a kind path note; do
         *) if [ -L "$path" ]; then rm "$path"; else rm -rf "$path"; fi; prune_empty "$(dirname "$path")" ;;
       esac
       say "removed $path" ;;
-    file-create) mkdir -p "$(dirname "$path")"; cursor_rule_text > "$path"; say "wrote $path" ;;
-    file-replace) cursor_rule_text > "$path"; say "updated $path" ;;
-    file-force) backup "$path"; mkdir -p "$(dirname "$path")"; cursor_rule_text > "$path"; say "wrote $path" ;;
+    file-create|file-replace|file-force)
+      rule_skill="$(basename "$path" .mdc)"
+      [ "$a" != "file-force" ] || backup "$path"
+      mkdir -p "$(dirname "$path")"
+      cursor_rule_text "$rule_skill" > "$path"
+      if [ "$a" = "file-replace" ]; then say "updated $path"; else say "wrote $path"; fi ;;
     block-add|block-replace)
       tmp1="$(mktemp "${TMPDIR:-/tmp}/crs.XXXXXX")"; tmp2="$(mktemp "${TMPDIR:-/tmp}/crs.XXXXXX")"
+      target="$(block_target "$path")"
       if [ "$a" = "block-replace" ]; then
         oflag="$(strip_block "$path" "$tmp1")"
-        make_with_block "$tmp1" "$SKILL_REL" "$tmp2" "$oflag"
+        make_with_block "$tmp1" "$target" "$tmp2" "$oflag"
       else
-        make_with_block "$path" "$SKILL_REL" "$tmp2"
+        make_with_block "$path" "$target" "$tmp2"
       fi
       mkdir -p "$(dirname "$path")"
       cat "$tmp2" > "$path"
@@ -615,8 +716,10 @@ rm -f "$PLANFILE"
 if [ "$ACTION" = "install" ]; then
   case "$KEYS" in
     *adapter:aider*)
+      rels=""
+      for s in $SKILLS; do rels="$rels, $(skill_rel "$s")"; done
       say "Aider note: aider does not load CONVENTIONS.md by itself. Add to .aider.conf.yml:"
-      say "  read: [CONVENTIONS.md, $SKILL_REL]" ;;
+      say "  read: [CONVENTIONS.md$rels]" ;;
   esac
   say "Restart or reload your agent so it rescans skills."
 fi

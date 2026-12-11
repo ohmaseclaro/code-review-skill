@@ -2,6 +2,8 @@
 
 Use when: the change includes migrations, flags, config or secrets, backfills, contract changes or infrastructure; when something needs verification that CI does not give; or when the change may depend on other open changes or sibling repositories.
 
+This skill recommends these steps; it does not run them. Running a change for real, base against head, is the battle-test skill's job when it is installed and the user asks for it.
+
 Both sections are optional output. A section that only says "test thoroughly" or "deploy carefully" is noise: omit it. The safety rules themselves live in `data-migrations-compat.md`, `api-contracts.md` and `infra-iac-ci.md`. This file turns them into a plan someone can follow.
 
 ## Finding or plan step?
